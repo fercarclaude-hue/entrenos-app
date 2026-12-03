@@ -1,0 +1,229 @@
+/* ===== Sistema de disseny =====
+   Colors per rol (mai valors solts al codi), mode fosc automàtic, espais en múltiples de 4,
+   zones tàctils ≥ 44 px. Cada esport té un color fix (el mateix a totes les gràfiques i al calendari). */
+:root {
+  color-scheme: light dark;
+  --page: #f2f2f7; --surface: #ffffff; --surface-2: #f4f4f6; --surface-3: #e9e9ee;
+  --ink: #191919; --ink-2: #636366; --ink-3: #8e8e93;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11, 11, 11, .10);
+  --accent: #257de0; --accent-ink: #1b64be; --accent-soft: rgba(37, 125, 224, .12);
+  --good: #0aac23; --good-ink: #006c10; --warning: #fbb315; --warning-ink: #8a5a00;
+  --serious: #f18a59; --critical: #dc3c3d; --critical-ink: #b3261e;
+  --div-pos: #257de0; --div-neg: #ec4647;
+  /* esports (paleta categòrica validada; ordre fix) */
+  --e-running: #257de0; --e-basketball: #f47230; --e-swimming: #00b894; --e-soccer: #f2a600;
+  --e-cycling: #ee7fac; --e-walking: #008a17; --e-strength: #6a4ce2; --e-altres: #8e8e93;
+  --r-card: 16px; --r-ctl: 12px; --r-pill: 999px;
+  --fs-xs: 12px; --fs-s: 13px; --fs-m: 15px; --fs-l: 17px; --fs-xl: 22px; --fs-xxl: 28px; --fs-hero: 44px;
+  --ombra: 0 1px 2px rgba(0, 0, 0, .04), 0 2px 8px rgba(0, 0, 0, .04);
+  --tab-h: 56px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #000000; --surface: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c;
+    --ink: #efefef; --ink-2: #a1a1a6; --ink-3: #7c7c80;
+    --grid: #303030; --axis: #474747; --border: rgba(255, 255, 255, .10);
+    --accent: #338ced; --accent-ink: #6aabf1; --accent-soft: rgba(51, 140, 237, .18);
+    --good-ink: #3ccf55; --warning-ink: #fbb315; --critical-ink: #ff6b6b;
+    --div-pos: #338ced; --div-neg: #eb6263;
+    --e-running: #338ced; --e-basketball: #e76624; --e-swimming: #00a888; --e-soccer: #d28e05;
+    --e-cycling: #e24d8b; --e-walking: #0aac23; --e-strength: #9887ef; --e-altres: #7c7c80;
+    --ombra: none;
+  }
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: var(--fs-m)/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: calc(var(--tab-h) + var(--safe-b) + 16px + var(--bandes-h, 0px));
+  overscroll-behavior-y: contain;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent-ink); }
+.ocult-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* ===== Capçalera de cada vista ===== */
+.cap {
+  position: sticky; top: 0; z-index: 5;
+  padding: calc(var(--safe-t) + 12px) 16px 10px;
+  background: color-mix(in srgb, var(--page) 85%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
+}
+.cap h1 { font-size: var(--fs-xxl); line-height: 1.15; margin: 0; letter-spacing: -.01em; }
+.cap .sub { color: var(--ink-2); font-size: var(--fs-s); margin-top: 2px; }
+main { max-width: 720px; margin: 0 auto; padding: 4px 16px 0; }
+
+/* ===== Targetes ===== */
+.card {
+  background: var(--surface); border-radius: var(--r-card); padding: 16px; margin-bottom: 12px;
+  box-shadow: var(--ombra); border: 1px solid var(--border);
+}
+.card h2 {
+  font-size: var(--fs-s); font-weight: 600; color: var(--ink-2); margin: 0 0 10px;
+  text-transform: uppercase; letter-spacing: .04em; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.card h2 .accio { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.seccio { font-size: var(--fs-l); font-weight: 600; margin: 20px 4px 8px; }
+
+/* ===== Botons i controls (≥ 44 px) ===== */
+.btn {
+  min-height: 44px; padding: 0 16px; border-radius: var(--r-pill); border: 0; cursor: pointer;
+  background: var(--accent); color: #fff; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn.secundari { background: var(--accent-soft); color: var(--accent-ink); }
+.btn.text { background: none; color: var(--accent-ink); padding: 0 8px; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn-icona {
+  width: 44px; height: 44px; border-radius: var(--r-pill); border: 0; cursor: pointer; flex: none;
+  background: var(--accent-soft); color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center;
+}
+.btn-icona svg { width: 22px; height: 22px; }
+.girant svg { animation: girar 1s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.xips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+.xips::-webkit-scrollbar { display: none; }
+.xip {
+  min-height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink); white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.xip[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.xip .punt { width: 10px; height: 10px; }
+textarea, input[type="text"] {
+  width: 100%; border-radius: var(--r-ctl); border: 1px solid var(--border); background: var(--surface-2);
+  padding: 12px; min-height: 44px; font-size: 16px; /* 16 px: l'iPhone no fa zoom en tocar el camp */
+}
+textarea { resize: vertical; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 14px; word-break: break-all; }
+label { display: block; font-weight: 600; font-size: var(--fs-s); margin: 16px 0 6px; }
+
+/* ===== Barra de pestanyes ===== */
+.pestanyes {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex;
+  padding-bottom: var(--safe-b); height: calc(var(--tab-h) + var(--safe-b));
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border-top: 1px solid var(--border);
+}
+.pestanyes button {
+  flex: 1; border: 0; background: none; color: var(--ink-3); cursor: pointer; min-height: 44px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500;
+}
+.pestanyes svg { width: 26px; height: 26px; }
+.pestanyes button[aria-selected="true"] { color: var(--accent); }
+
+/* ===== Estat (TSB) i xifres ===== */
+.hero { font-size: var(--fs-hero); font-weight: 700; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.etiqueta-estat { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; margin-top: 6px; }
+.punt { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.xifres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.xifra .v { font-size: var(--fs-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.xifra .l { font-size: var(--fs-xs); color: var(--ink-2); }
+.muted { color: var(--ink-2); font-size: var(--fs-s); }
+.avis { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: var(--r-ctl);
+        background: color-mix(in srgb, var(--warning) 16%, transparent); font-size: var(--fs-s); }
+details.com { margin-top: 12px; }
+details.com summary { cursor: pointer; color: var(--accent-ink); font-size: var(--fs-s); min-height: 32px; display: flex; align-items: center; list-style: none; }
+details.com summary::-webkit-details-marker { display: none; }
+details.com summary::before { content: "ⓘ"; margin-right: 6px; }
+details.com p { font-size: var(--fs-s); color: var(--ink-2); margin: 6px 0 0; }
+
+/* Marcadors de recuperació */
+.marcadors { display: grid; gap: 2px; }
+.marcador { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--grid); }
+.marcador:last-child { border-bottom: 0; }
+.marcador .nom { font-weight: 500; }
+.marcador .val { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.marcador .det { grid-column: 1 / -1; font-size: var(--fs-s); color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.est-millor { color: var(--good-ink); } .est-pitjor { color: var(--critical-ink); } .est-normal { color: var(--ink-2); }
+
+/* Pròxima carrera */
+.carrera { display: flex; gap: 14px; align-items: center; }
+.compte { min-width: 64px; text-align: center; padding: 8px 6px; border-radius: 14px; background: var(--accent-soft); color: var(--accent-ink); }
+.compte .n { font-size: var(--fs-xxl); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.compte .u { font-size: var(--fs-xs); }
+.carrera .nom { font-weight: 600; }
+
+/* Entrenaments */
+.entreno { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grid); }
+.entreno:last-child { border-bottom: 0; }
+.entreno .ico { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;
+                background: color-mix(in srgb, var(--c) 18%, transparent); grid-row: span 2; }
+.entreno .t { font-weight: 600; }
+.entreno .d { color: var(--ink-2); font-size: var(--fs-s); }
+.entreno .m { color: var(--ink-2); font-size: var(--fs-s); grid-column: 2 / 3; font-variant-numeric: tabular-nums; }
+.entreno .trimp { text-align: right; grid-row: span 2; font-weight: 700; font-variant-numeric: tabular-nums; }
+.entreno .trimp small { display: block; font-weight: 400; color: var(--ink-2); font-size: var(--fs-xs); }
+.setmana-cap { margin-bottom: 4px; }
+.card .setmana-cap h2 { text-transform: none; letter-spacing: 0; font-size: var(--fs-l); color: var(--ink); margin: 0; }
+.setmana-cap .r { color: var(--ink-2); font-size: var(--fs-s); margin-top: 2px; }
+
+/* ===== Gràfiques ===== */
+.grafic { position: relative; touch-action: pan-y; }
+.grafic svg { display: block; overflow: visible; }
+.g-grid { stroke: var(--grid); stroke-width: 1; }
+.g-zero { stroke: var(--axis); stroke-width: 1; }
+.g-eix { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.g-linia { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g-directa { fill: var(--ink-2); font-size: 11px; font-weight: 600; }
+.g-area-pos { fill: var(--div-pos); opacity: .22; }
+.g-area-neg { fill: var(--div-neg); opacity: .22; }
+.g-capa { fill: transparent; cursor: crosshair; }
+.g-guia { stroke: var(--axis); stroke-width: 1; }
+.g-punt { stroke: var(--surface); stroke-width: 2; }
+.g-marca { fill: var(--ink); opacity: .06; }
+.g-tip {
+  position: absolute; top: -6px; transform: translateY(-100%); z-index: 3; pointer-events: none;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 10px; font-size: var(--fs-xs); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); white-space: nowrap;
+}
+.g-tip div { display: flex; align-items: center; gap: 6px; }
+.g-tip i, .g-llegenda i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.g-llegenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-s); color: var(--ink-2); margin-bottom: 8px; }
+.g-llegenda span { display: inline-flex; align-items: center; gap: 6px; }
+table.taula { width: 100%; border-collapse: collapse; font-size: var(--fs-s); font-variant-numeric: tabular-nums; margin-top: 8px; }
+table.taula th, table.taula td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--grid); }
+table.taula th:first-child, table.taula td:first-child { text-align: left; }
+
+/* ===== Estats: carregant, buit, error ===== */
+.esquelet { border-radius: var(--r-card); background: var(--surface); height: 140px; margin-bottom: 12px; position: relative; overflow: hidden; }
+.esquelet::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 6%, transparent), transparent); animation: brill 1.4s infinite; }
+@keyframes brill { to { transform: translateX(100%); } }
+.buit { text-align: center; padding: 40px 16px; color: var(--ink-2); }
+.buit .ico { font-size: 40px; margin-bottom: 8px; }
+.buit-petit { color: var(--ink-2); font-size: var(--fs-s); }
+/* Avisos: flotant damunt de la barra de pestanyes (opacs perquè tapen contingut) */
+.bandes {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--tab-h) + var(--safe-b) + 8px); z-index: 9;
+  display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none;
+}
+.banda {
+  width: calc(100% - 24px); max-width: 696px; padding: 10px 8px 10px 14px; border-radius: var(--r-ctl); font-size: var(--fs-s);
+  background: var(--surface); color: var(--ink); display: flex; gap: 6px; align-items: center; pointer-events: auto;
+  border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); animation: entrar .2s ease-out;
+}
+.banda > span { flex: 1; padding: 4px 0; }
+.banda .btn.text { min-height: 36px; white-space: nowrap; }
+.banda.error { background: color-mix(in srgb, var(--critical) 14%, var(--surface)); }
+.banda.ok { background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.banda .tancar { background: none; border: 0; color: var(--ink-2); min-width: 44px; min-height: 44px; margin: -6px 0; cursor: pointer; font-size: 16px; }
+
+/* ===== Vinculació ===== */
+.vincle { max-width: 480px; margin: 0 auto; padding: calc(var(--safe-t) + 40px) 20px 40px; }
+.vincle .logo { width: 72px; height: 72px; border-radius: 18px; display: block; margin-bottom: 16px; }
+.vincle h1 { font-size: var(--fs-xxl); margin: 0 0 8px; }
+.vincle ol { padding-left: 20px; color: var(--ink-2); }
+.vincle li { margin-bottom: 6px; }
+.vincle .error { color: var(--critical-ink); font-size: var(--fs-s); min-height: 20px; margin: 8px 0; }
+
+/* ===== Animacions suaus ===== */
+.vista { animation: entrar .22s ease-out; }
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
