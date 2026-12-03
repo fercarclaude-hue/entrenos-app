@@ -23,29 +23,61 @@ var VistaInici = (function () {
     </section>`;
   }
 
-  function filaMarcador(nom, m, fmt) {
+  // fmtVal (opcional): com es mostra el valor gran (p. ex. la temperatura, com a diferència amb la base)
+  function filaMarcador(nom, m, fmt, extra, fmtVal) {
     if (!m || m.estat === 'senseDades') {
       return `<div class="marcador"><div class="nom">${F.esc(nom)}</div><div class="val">${T.app.sense}</div>
         <div class="det est-normal">${F.esc(T.inici.estatsMarcador.senseDades)}</div></div>`;
     }
     const fletxa = m.z > 0.5 ? '▲' : m.z < -0.5 ? '▼' : '●';
-    return `<div class="marcador"><div class="nom">${F.esc(nom)}</div><div class="val">${F.esc(fmt(m.valor))}</div>
+    return `<div class="marcador"><div class="nom">${F.esc(nom)}</div><div class="val">${F.esc((fmtVal || fmt)(m.valor, m))}</div>
       <div class="det est-${m.estat}"><span aria-hidden="true">${fletxa}</span>${F.esc(T.inici.estatsMarcador[m.estat])}
-      <span class="muted">· ${F.esc(F.t(T.inici.base, { valor: fmt(m.base) }))}</span></div></div>`;
+      <span class="muted">· ${F.esc(F.t(T.inici.base, { valor: fmt(m.base) }))}</span></div>
+      ${extra ? `<div class="det muted">${F.esc(extra)}</div>` : ''}</div>`;
+  }
+
+  // "Profund 1 h 02 · REM 1 h 40 · Essencial 4 h 10 · Despert 12 min" (si el rellotge ho ha registrat)
+  function fasesSon(diari, dia) {
+    const x = dia && diari[dia];
+    if (!x || !(x.sonProfund || x.sonRem || x.sonCore)) return '';
+    const h = (v) => (v > 0 ? F.durada(v * 60) : T.app.sense);
+    const fases = F.t(T.inici.fasesSon, { p: h(x.sonProfund), r: h(x.sonRem), c: h(x.sonCore), d: x.despert > 0 ? F.durada(x.despert * 60) : '0 min' });
+    const sense = (x.son || 0) - (x.sonProfund || 0) - (x.sonRem || 0) - (x.sonCore || 0);
+    return sense > 0.05 ? fases + ' · ' + F.t(T.inici.senseFase, { o: F.durada(sense * 60) }) : fases;
   }
 
   function targetaRecuperacio(e) {
     const r = Model.recuperacio(e.dades.diari, e.hui);
-    const dies = [r.vfc.dia, r.fcRepos.dia, r.son.dia].filter(Boolean).sort();
+    const dies = [r.vfc.dia, r.fcRepos.dia, r.son.dia, r.freqResp.dia, r.tempCanell.dia].filter(Boolean).sort();
     const ultim = dies[dies.length - 1];
     return `<section class="card" aria-labelledby="h-rec">
       <h2 id="h-rec">${F.esc(T.inici.recuperacio)}${ultim ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultim, e.hui) }))}</span>` : ''}</h2>
       <div class="marcadors">
         ${filaMarcador(T.inici.vfc, r.vfc, v => F.num(v) + ' ms')}
         ${filaMarcador(T.inici.fcRepos, r.fcRepos, v => F.t(T.entreno.lpm, { n: F.num(v) }))}
-        ${filaMarcador(T.inici.son, r.son, v => F.hores(v))}
+        ${filaMarcador(T.inici.son, r.son, v => F.hores(v), fasesSon(e.dades.diari, r.son.dia))}
+        ${filaMarcador(T.inici.freqResp, r.freqResp, v => F.t(T.inici.respMin, { n: F.num(v, 1) }))}
+        ${filaMarcador(T.inici.tempCanell, r.tempCanell, v => F.t(T.inici.graus, { n: F.num(v, 1) }),
+          '', (v, m) => F.t(T.inici.graus, { n: F.signe(v - m.base, 1) }))}
       </div>
       ${UI.comEsCalcula(T.inici.explicaRecuperacio)}
+    </section>`;
+  }
+
+  function targetaActivitat(e) {
+    const a = Model.activitat(e.dades.diari, e.hui);
+    if (!a) return '';
+    const xifra = (nom, x, fmt) => `<div class="xifra"><div class="v">${x.valor === null ? T.app.sense : F.esc(fmt(x.valor))}</div>
+      <div class="l">${F.esc(nom)}</div>
+      ${x.base !== null ? `<div class="l muted">${F.esc(F.t(T.inici.mitjana28, { v: fmt(x.base) }))}</div>` : ''}</div>`;
+    return `<section class="card" aria-labelledby="h-act">
+      <h2 id="h-act">${F.esc(T.inici.activitat)}<span class="accio muted">${F.esc(F.diaRelatiu(a.dia, e.hui))}</span></h2>
+      <div class="xifres" style="margin-top:0">
+        ${xifra(T.inici.passosFora, a.passosFora, v => F.num(v))}
+        ${xifra(T.inici.kcalActives, a.kcalActives, v => F.num(v))}
+        ${xifra(T.inici.minExercici, a.minExercici, v => F.num(v))}
+      </div>
+      ${UI.comEsCalcula(T.inici.explicaActivitat)}
     </section>`;
   }
 
@@ -129,7 +161,7 @@ var VistaInici = (function () {
     const sub = F.esc(F.dataLlarga(e.hui)) + (e.rebut ? ' · ' + F.esc(F.t(T.app.actualitzat, { quan: F.quan(e.rebut) })) : '');
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, boto) + '<main>' +
-      targetaEstat(e) + targetaRecuperacio(e) + targetaCarrera(e) + targetesGrafics() + targetaDarrers(e) +
+      targetaEstat(e) + targetaRecuperacio(e) + targetaActivitat(e) + targetaCarrera(e) + targetesGrafics() + targetaDarrers(e) +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
   }

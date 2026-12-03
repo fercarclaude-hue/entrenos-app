@@ -55,6 +55,10 @@ var Model = (function () {
         fcRepos: num(x.fc_reposo), vfc: num(x.vfc_sdnn_ms), vo2: num(x.vo2max_apple),
         recup: num(x.recup_fc_1min), pes: num(x.peso_kg),
         son: num(x.sueno_h), sonProfund: num(x.sueno_profundo_h), sonRem: num(x.sueno_rem_h),
+        // fase 2 (poden faltar en dades antigues: llavors són null)
+        sonCore: num(x.sueno_core_h), despert: num(x.sueno_despierto_h),
+        passos: num(x.pasos), passosFora: num(x.pasos_fuera_entreno), kcalActives: num(x.kcal_activas),
+        minExercici: num(x.min_ejercicio), freqResp: num(x.frec_resp), tempCanell: num(x.temp_muneca_c),
       };
     });
 
@@ -149,7 +153,24 @@ var Model = (function () {
       vfc: marcador(diari, 'vfc', hui, { finestra: 7, base: 28, ln: true, sentit: -1 }),
       fcRepos: marcador(diari, 'fcRepos', hui, { finestra: 7, base: 28, sentit: +1 }),
       son: marcador(diari, 'son', hui, { finestra: 1, base: 28, sentit: -1 }),
+      freqResp: marcador(diari, 'freqResp', hui, { finestra: 1, base: 28, sentit: +1 }),
+      tempCanell: marcador(diari, 'tempCanell', hui, { finestra: 1, base: 28, sentit: +1 }),
     };
+  }
+
+  // ---------- activitat fora dels entrenaments (últim dia complet amb dades) ----------
+  // Cada valor es compara amb la mitjana dels 28 dies anteriors (calen ≥ 10 dies amb dada).
+  function activitat(diari, hui) {
+    const te = (d, c) => diari[d] && diari[d][c] !== null && diari[d][c] !== undefined;
+    let dia = null;
+    for (let k = 1; k <= 4 && !dia; k++) { const d = sumarDies(hui, -k); if (te(d, 'passos') || te(d, 'kcalActives')) dia = d; }
+    if (!dia) return null;
+    const camp = (c) => {
+      const a = [];
+      for (let k = 1; k <= 28; k++) { const d = sumarDies(dia, -k); if (te(d, c)) a.push(diari[d][c]); }
+      return { valor: te(dia, c) ? diari[dia][c] : null, base: a.length >= 10 ? mitjana(a) : null };
+    };
+    return { dia, passosFora: camp('passosFora'), kcalActives: camp('kcalActives'), minExercici: camp('minExercici') };
   }
 
   // ---------- setmanes (dilluns a diumenge) ----------
@@ -179,7 +200,7 @@ var Model = (function () {
     return c ? Object.assign({ dies: diesEntre(hui, c.dia) }, c) : null;
   }
 
-  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb,
+  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat,
            marcador, recuperacio, setmanes, proximaCarrera };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

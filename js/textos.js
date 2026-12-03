@@ -76,7 +76,14 @@ var T = {
     dadesDe: 'Últimes dades: {data}',
     vfc: 'VFC (mitjana 7 dies)',
     fcRepos: 'FC en repòs (mitjana 7 dies)',
-    son: "Son d'anit",
+    son: 'Son (nit + migdiades)',
+    fasesSon: 'Profund {p} · REM {r} · Essencial {c} · Despert {d}',
+    senseFase: 'Sense fase (sol ser una migdiada) {o}',
+    freqResp: 'Respiració (anit)',
+    respMin: '{n} resp/min',
+    tempCanell: 'Temperatura del canell (anit)',
+    graus: '{n} °C',
+    respecteBase: '{n} °C respecte a la teua base',
     base: 'la teua base: {valor}',
     estatsMarcador: {
       millor: 'Millor que la teua base',
@@ -88,7 +95,21 @@ var T = {
       "Cada marcador es compara amb la teua pròpia línia base, no amb valors genèrics. " +
       "VFC: mitjana dels últims 7 dies del logaritme de l'SDNN del rellotge, comparada amb els 28 dies anteriors; es considera normal dins de ±0,5 desviacions (Plews et al.). " +
       "FC en repòs: mitjana de 7 dies contra els 28 anteriors; pujar més de mitja desviació és senyal de fatiga o malaltia. " +
-      "Son: hores d'anit contra la mitjana dels 28 dies anteriors.",
+      "Son: tot el que has dormit entre les 12:00 d'ahir i les 12:00 de hui (la nit i les migdiades de la vesprada), " +
+      "contra la mitjana dels 28 dies anteriors. Les fases (profund, REM, essencial) les dona el rellotge per a la nit. " +
+      "Respiració i temperatura del canell: les mesura el rellotge mentre dorms; pujades clares sobre la teua base " +
+      "solen acompanyar fatiga, malaltia o mala recuperació. La temperatura només hi és des de gener de 2026.",
+
+    activitat: 'Activitat diària',
+    passosFora: "Passos fora d'entrenaments",
+    kcalActives: 'Calories actives (kcal)',
+    minExercici: "Minuts d'exercici",
+    mitjana28: 'mitjana: {v}',
+    explicaActivitat:
+      "Passos del dia sense comptar els que fas durant els entrenaments (eixos ja estan en el TRIMP). " +
+      "Si l'iPhone i el rellotge compten els mateixos passos, es pren el valor més alt de cada franja de 5 minuts, " +
+      "com fa l'app Salut, per a no comptar-los dues vegades. Calories actives i minuts d'exercici són els dels anells " +
+      "del rellotge (calories i minuts de tot el dia, entrenaments inclosos). Es comparen amb la mitjana dels 28 dies anteriors.",
 
     proximaCarrera: 'Pròxima carrera',
     falten: { hui: 'És hui!', dema: 'És demà', n: 'Falten {n} dies' },
