@@ -6,7 +6,9 @@ var App = (function () {
   const CADA_MS = 8000, MAX_SYNC_MS = 10 * 60 * 1000, REFRESC_MS = 5 * 60 * 1000;
 
   // Estat que reben les vistes
-  const e = { dades: null, rebut: null, hui: null, serie: [], fatiga: [], sincronitzant: false, errorCarrega: null };
+  //   P: paràmetres personals i zones · cal: calibració de la càrrega · serie: CTL/ATL/TSB per dia ·
+  //   oPrep: dades per a calcular l'estat de preparació de qualsevol dia · prep: el de hui
+  const e = { dades: null, rebut: null, hui: null, P: null, cal: null, serie: [], oPrep: null, prep: null, sincronitzant: false, errorCarrega: null };
   let paquet = null, vistaActual = null, bandes = [], carregant = false, darrerIntent = 0;
 
   const $ = (sel) => document.querySelector(sel);
@@ -19,8 +21,11 @@ var App = (function () {
     e.dades = Model.preparar(p.dades);
     e.rebut = p.rebut;
     e.hui = Model.diaLocal(new Date());
+    e.P = Model.parametres(e.dades.params, e.dades.carreres, e.dades.entrenos);
+    e.cal = Model.carregues(e.dades.entrenos, e.dades.rpe, e.P, e.hui); // càrrega nova de cada sessió (e.trimp)
     e.serie = Model.serieCarrega(e.dades.entrenos, e.dades.params, e.hui);
-    e.fatiga = Model.fatiga(e.dades.diari, e.serie, e.hui, 90);
+    e.oPrep = { diari: e.dades.diari, benestar: e.dades.benestar, serie: e.serie };
+    e.prep = Model.preparacio(e.oPrep, e.hui);
     e.errorCarrega = null;
   }
 
@@ -122,7 +127,11 @@ var App = (function () {
       location.hash = b.dataset.p;
     }));
     $('#vista').addEventListener('click', (ev) => {
+      const rpe = ev.target.closest('[data-rpe-entreno]');
       if (ev.target.closest('#btn-sync')) sincronitzar();
+      else if (ev.target.closest('[data-obrir-benestar]')) Registre.benestar(e);
+      else if (ev.target.closest('[data-obrir-params]')) Registre.params(e);
+      else if (rpe) Registre.rpe(e, e.dades.entrenos.find(x => x.id === rpe.dataset.rpeEntreno));
       else if (ev.target.closest('#btn-reintentar')) { e.errorCarrega = null; render(); carregar(); }
       else if (ev.target.closest('#btn-desvincular') && confirm(T.vincle.confirmaDesvincular)) { Api.oblidar(); pantallaVincle(); }
     });

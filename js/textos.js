@@ -67,7 +67,7 @@ var T = {
       senseRitme: 'Ix controlat els primers quilòmetres i ves de menys a més.',
       planificat: 'Tens planificat',
       jaFet: 'Ja has entrenat hui',
-      avisIntens: "Les teues dades de hui aconsellen no fer res intens: millor un rodatge suau.",
+      avisIntens: "El teu estat de preparació de hui no és bo: millor canviar l'exigent per un rodatge suau.",
       resCorrer: 'Hui no toca córrer.',
       habituals: 'Este dia de la setmana sols fer: {esports}.',
       motius: 'Per què',
@@ -75,75 +75,95 @@ var T = {
       demaRes: 'Res previst',
       veureCalendari: 'Veure el calendari',
     },
-    estat: 'Estat de hui',
+
+    // Càrrega d'entrenament (CTL/ATL/TSB)
+    carrega: "Càrrega d'entrenament",
     frescor: 'Frescor (TSB)',
     forma: 'Forma (CTL)',
-    fatiga: 'Fatiga (ATL)',
+    atl: 'Fatiga (ATL)',
     acwr: 'Ràtio aguda:crònica',
-    acwrAvis: 'Ràtio per damunt de {llindar}: has pujat la càrrega molt de pressa.',
+    acwrInfo: 'Ràtio aguda:crònica (EWMA 7/28 dies): {v}. Només informativa: no prediu lesions de manera fiable i no decideix res.',
     trimpHui: 'Càrrega de hui: {n} TRIMP',
-    estatsTsb: {
-      fresc: 'Fresc',
-      equilibrat: 'Equilibrat',
-      carregat: 'Carregat (entrenament productiu)',
-      moltCarregat: 'Molt carregat',
+    carregaHui: 'Càrrega de hui',
+    tsbRelatiu: {
+      pitjor: 'Molt més carregat del que és normal per a tu',
+      millor: 'Més fresc del que és normal per a tu',
+      normal: 'Dins del teu normal',
     },
+    tsbBase: 'El teu TSB normal (últim any): {b}',
+    ctlPocFiable: 'Només hi ha {n} dies d\'historial: la forma (CTL, mitjana de 42 dies) encara no és fiable. Ho serà a partir de 6 setmanes.',
+    metodesHui: '{n} de {total} sessions dels últims 28 dies tenen la càrrega estimada (sense FC): mira «Com es calcula?».',
+    botoParams: 'Paràmetres i zones',
     explicaCarrega:
-      "La càrrega de cada entrenament és el TRIMP de Banister: minuts × intensitat relativa de la FC, amb un pes que creix exponencialment amb la intensitat. " +
-      "La forma (CTL) és la mitjana exponencial de 42 dies i la fatiga (ATL), la de 7 dies. La frescor (TSB) és forma − fatiga a l'inici del dia: " +
-      "positiva vol dir descansat; entre −10 i −30, càrrega productiva; per davall de −30, risc de fatiga excessiva. " +
-      "La ràtio aguda:crònica compara les mitjanes exponencials de 7 i 28 dies (Williams 2017). Pren-la com una orientació: la seua capacitat per a predir lesions és discutida (Impellizzeri 2020).",
+      "Totes les sessions es mesuren en la mateixa unitat, el TRIMP de Banister (1991): minuts × FCr × 0,64 × e^(1,92 × FCr), " +
+      "on FCr = (FC mitjana − FC en repòs) / (FC màx − FC en repòs). Si una sessió no té FC fiable: córrer → rTSS " +
+      "(hores × IF² × 100, IF = ritme de llindar / ritme), passat a TRIMP amb la teua relació mediana entre els dos en les " +
+      "carreres de l'últim any que tenen FC; amb RPE → sRPE de Foster (RPE × minuts), passat a TRIMP amb la teua relació mediana " +
+      "(calen 6 sessions amb FC i RPE); si no hi ha res d'això → minuts × el teu TRIMP per minut mitjà d'eixe esport (bàsquet i " +
+      "futbol no porten FC: s'estimen així o amb l'RPE). La natació usa l'RPE si el tens, perquè la FC del canell a l'aigua és poc fiable. " +
+      "Les càrregues estimades porten *. La forma (CTL) és la mitjana exponencial de 42 dies i la fatiga (ATL) la de 7, " +
+      "calculades per a cada dia del calendari (els dies sense entrenar compten 0). La frescor (TSB) és CTL − ATL a l'inici del " +
+      "dia. No es jutja amb llindars fixos: es compara amb el teu TSB de l'últim any i només es marca una baixada gran " +
+      "(més de 1,2 desviacions, escala de Hopkins 2009). La ràtio aguda:crònica és només informativa: la seua relació amb les " +
+      "lesions no s'ha demostrat (Impellizzeri i col. 2020) i l'app no la fa servir per a decidir res.",
 
-    fatiga: 'Fatiga i recuperació',
-    dadesDe: 'Últimes dades: {data}',
-    estatsFatiga: {
-      recuperat: 'Ben recuperat',
-      normal: 'Normal per a tu',
-      moderada: 'Fatiga moderada',
-      alta: 'Fatiga alta',
+    // Estat de preparació (readiness)
+    prep: {
+      titol: 'Estat de preparació',
+      estats: { bo: 'Bo', moderat: 'Moderat', baix: 'Baix', insuficient: 'Dades insuficients' },
+      resum: {
+        bo: 'Cap senyal de fatiga fora del teu normal: pots fer el que toca.',
+        moderat: 'Un senyal fora del teu normal: hui, res exigent.',
+        baix: 'Diversos senyals de fatiga alhora: prioritza recuperar.',
+        insuficient: "Falten dades per a dir com estàs. Fes el qüestionari del matí o espera a tindre almenys dos d'estos: FC en repòs, son i TSB.",
+      },
+      marcadors: { fcRepos: 'FC en repòs (7 dies)', vfc: 'VFC · SDNN (7 dies)', son: 'Son (3 nits)', tsb: 'Frescor (TSB)', hooper: 'Qüestionari del matí' },
+      estatMarcador: { pitjor: 'pitjor que el teu normal', millor: 'millor que el teu normal', normal: 'dins del teu normal', sense: 'dades insuficients', compta: 'no compta sola' },
+      detFcRepos: '{dif} ppm respecte a la teua base ({b} ppm) · compta si puja més de {m} ppm',
+      detVfc: '{dif} % respecte a la teua base ({b} ms) · compta si baixa més d\'un {m} %',
+      detSon: '{dif} respecte a la teua base ({b}) · compta si baixa més de {m}',
+      detTsb: 'El teu normal (últim any): {b} · compta si baixa més de {m}',
+      senseDades: "Cal una dada de hui o d'ahir i unes 3 setmanes de base.",
+      senseDadesTsb: "Cal un historial de càrrega d'almenys 90 dies.",
+      hooperItems: 'Son {son} · estrès {estres} · fatiga {fatiga} · dolor {dolor}',
+      hooperBase: 'la teua base: {b} · compta si passa de {l}',
+      hooperSenseBase: 'Encara sense base (calen 10 dies; en portes {n}): de moment només compta un ítem a 6 o 7.',
+      hooperAlt: 'Ítem alt: {llista}',
+      hooperPendent: "Encara no l'has fet hui.",
+      hooperFesLo: 'Fes-lo ara',
+      notaVfc: "La VFC del rellotge (SDNN) es mesura a estones i no sempre en repòs: mai decideix sola, només compta si un altre senyal ho confirma.",
+      vfcSola: "La VFC està baixa, però cap altre senyal ho confirma: no canvia l'estat.",
+      historial: 'Últimes 8 setmanes',
+      tocaUnDia: 'Toca un dia per a veure què hi va influir.',
+      detallDia: 'Detall del {data}',
+      explica:
+        "Cada marcador es compara amb la TEUA base, no amb valors genèrics. Un canvi només compta si supera el canvi mínim " +
+        "significatiu: 0,5 desviacions de la teua base (Plews i col. 2013; Buchheit 2014). FC en repòs i VFC: mitjana dels " +
+        "últims 7 dies davant dels 60 anteriors (la VFC, en escala logarítmica). Son: mitjana de les 3 últimes nits davant dels " +
+        "60 dies anteriors. TSB: davant del teu últim any; com que un TSB negatiu és l'efecte buscat d'entrenar, només compta " +
+        "una baixada gran (1,2 desviacions). Qüestionari del matí (Hooper i Mackinnon 1995): suma de son, estrès, fatiga i dolor " +
+        "(de 4 a 28) davant dels teus últims 60 dies (calen 10 respostes); un ítem a 6 o 7 compta sempre. Els indicadors " +
+        "subjectius reflecteixen la càrrega millor que els objectius (Saw i col. 2016), per això pesen més. Baix: qüestionari " +
+        "pitjor i un altre senyal, o dos senyals objectius. Moderat: només el qüestionari o només un senyal. Bo: cap. La VFC " +
+        "del rellotge (SDNN, lectures soltes) no decideix mai sola. Si no hi ha qüestionari i hi ha menys de dos marcadors amb " +
+        "dades, l'app diu «dades insuficients» en lloc d'inventar un estat. Respiració i temperatura del canell només avisen " +
+        "(més de 2 desviacions). És una orientació, no un diagnòstic: si et trobes malament o tens dolor, mana el cos.",
     },
-    index: 'índex {n}',
-    llegirIndex: '0 = el teu normal · per damunt, més fatiga que de costum',
-    graficFatiga: 'Índex de fatiga · 60 dies',
-    detallDia: 'Detall del {data}',
-    tocaUnDia: 'Toca un dia de la gràfica per a veure què hi va influir.',
-    senseIndex: "No hi ha prou dades per a calcular l'índex d'este dia (cal VFC o FC en repòs i almenys el 40 % dels factors).",
-    senseDadesFactors: 'Sense dades: {llista}',
+    dadesDe: 'Últimes dades: {data}',
     dadesAntigues: "Les últimes dades de salut són del {data}. Exporta-les de nou des de l'iPhone i toca Actualitza.",
     alertaMalaltia:
       "La respiració o la temperatura del canell d'anit estan clarament per damunt del teu normal. Sol passar quan el cos " +
       "està lluitant contra alguna cosa (un refredat, estrès, alcohol, calor…). Si et trobes malament, prioritza descansar.",
-    efecte: { mes: 'suma fatiga', menys: 'ajuda a recuperar', neutre: 'dins del normal' },
-    base: 'base {valor}',
-    factors: {
-      vfc: 'VFC (mitjana 7 dies)',
-      carrega: "Càrrega d'entrenament (ATL)",
-      fcRepos: 'FC en repòs (mitjana 7 dies)',
-      son: 'Son (3 nits, amb migdiades)',
-      sonReparador: 'Son profund + REM (3 nits)',
-      passos: "Passos fora d'entrenaments (3 dies)",
-      freqResp: 'Respiració (anit)',
-      tempCanell: 'Temperatura del canell (anit)',
-    },
     fasesSon: 'Anit: profund {p} · REM {r} · essencial {c} · despert {d}',
     senseFase: 'sense fase (sol ser una migdiada) {o}',
-    respMin: '{n} resp/min',
-    sobreBase: '{n} °C respecte a la base',
-    trimpDia: '{n} TRIMP/dia',
-    explicaFatiga:
-      "Cada dia, cada factor es compara amb la TEUA línia base, no amb valors genèrics: valor recent contra la mitjana i la " +
-      "variació dels dies anteriors, expressat en desviacions (z). VFC i FC en repòs: mitjana de 7 dies contra els 28 anteriors " +
-      "(Plews et al. 2013; Buchheit 2014). Son i son profund + REM: 3 últimes nits contra les 28 anteriors (Halson 2014; " +
-      "Fullagar et al. 2015); la nit és el que acaba entre les 12:00 del dia anterior i les 12:00, migdiades incloses. " +
-      "Càrrega: la fatiga d'entrenament (ATL, TRIMP de Banister) a l'inici del dia contra els 42 dies anteriors. " +
-      "Passos fora d'entrenaments: 3 dies anteriors contra els 28 d'abans. Respiració i temperatura del canell: anit contra " +
-      "les 28 nits anteriors; pujades clares solen acompanyar malalties (Mishra et al. 2020; Smarr et al. 2020). " +
-      "L'índex és la mitjana ponderada dels factors amb dades: VFC 30 %, càrrega 25 %, FC en repòs 20 %, son 15 %, " +
-      "son profund + REM 5 %, passos 5 %, respiració 2,5 % i temperatura 2,5 %. Cada factor es retalla a ±3 desviacions. " +
-      "Per davall de −0,5: ben recuperat; fins a +0,5: normal; fins a +1: fatiga moderada; més: fatiga alta. " +
-      "Els pesos són una decisió raonada segons la força de l'evidència, no un model validat: per això es mostra la " +
-      "contribució de cada factor. Les fases del son del rellotge són menys fiables que la durada total. Si falten dades, " +
-      "es calcula amb les que hi ha i s'avisa; sense VFC ni FC en repòs no es calcula. És una orientació, no un diagnòstic.",
+
+    // Entrenaments sense RPE
+    rpePendents: 'Com van anar?',
+    rpePendentsAjuda:
+      "Toca cada entrenament per a posar-li l'esforç percebut (RPE). Servix per a calcular la càrrega quan no hi ha FC " +
+      '(bàsquet, futbol, natació) i per a calibrar-la amb la teua FC.',
+    rpeCalibracio: "Calibració de l'RPE: {n} de {min} sessions amb FC i RPE.",
+    rpeCalibrat: "RPE calibrat amb {n} sessions: 1 punt d'RPE × min ≈ {k} TRIMP.",
 
     activitat: 'Activitat diària',
     passosFora: "Passos fora d'entrenaments",
@@ -166,12 +186,12 @@ var T = {
     desDeL: "Des de l'{data}", // davant d'1 i 11
     totalTrimp: 'TRIMP en total',
     donutBuit: 'Cap entrenament en este període.',
-    donutEstimat: '* Inclou càrrega estimada (sense FC).',
+    donutEstimat: '* Inclou càrrega estimada (sense FC fiable).',
     donutDetall: '{sessions} · {temps}',
     explicaDonut:
-      "Suma del TRIMP de cada esport en el període triat (hui inclòs). Els esports que no arriben al 5 % del total " +
-      "s'agrupen en «Altres». El bàsquet i el futbol es registren sense FC: la seua càrrega s'estima per durada " +
-      "({f} TRIMP per minut), així que compara'ls amb prudència. Toca un sector o una fila per a veure'n el detall.",
+      "Suma de la càrrega (TRIMP) de cada esport en el període triat (hui inclòs). Els esports que no arriben al 5 % del total " +
+      "s'agrupen en «Altres». Les sessions sense FC fiable (bàsquet, futbol, natació…) tenen la càrrega estimada amb l'RPE o " +
+      "amb el teu TRIMP per minut d'eixe esport: compara-les amb prudència. Toca un sector o una fila per a veure'n el detall.",
 
     graficCarrega: 'Forma i fatiga · 90 dies',
     graficTsb: 'Frescor (TSB) · 90 dies',
@@ -231,7 +251,7 @@ var T = {
       Basketball: ['Entrenament', 'Partit'], Swimming: ['Classe', 'Tècnica', 'Sèries'], Soccer: ['Entrenament', 'Partit'],
     },
     intensitats: { '': 'Cap', suau: 'Suau', moderada: 'Moderada', alta: 'Alta' },
-    ajudaIntensitat: 'Suau = Z2 (< 152 ppm) · Moderada = Z3 (152–167) · Alta = Z4–Z5 (≥ 168)',
+    ajudaIntensitat: 'Suau = Z1–Z2 (< {z3} ppm) o RPE ≤ 4 · Moderada = Z3 ({z3}–{z3max}) o RPE 5–6 · Alta = Z4–Z5 (≥ {z4}) o RPE ≥ 7',
     errors: {
       data: "Tria la data de l'entrenament.",
       tipusODurada: 'Posa almenys el tipus, la durada o la distància.',
@@ -240,39 +260,51 @@ var T = {
     },
     // Suggeriments: títol i detall de cada tipus
     sugg: {
-      suau: { t: 'Rodatge suau', d: 'Z2: per davall de 152 ppm. Has de poder parlar mentre corres.' },
-      suauCurt: { t: 'Rodatge curt', d: 'Molt suau (Z1–Z2). Ha de deixar-te les cames millor que abans.' },
-      llarga: { t: 'Tirada llarga', d: 'Tota a Z2 (< 152 ppm). Si et trobes bé, els últims 10 min una mica més alegres.' },
-      series: { t: 'Sèries', d: "10 min suau + 5–6 × 1 km a Z4 (168–183 ppm) amb 2 min al trot + 10 min de tornada a la calma." },
-      tempo: { t: 'Tempo', d: '15 min suau + 20 min a Z3 alta (160–167 ppm) + 10 min suau.' },
-      ritmeCursa: { t: 'Ritme de cursa', d: '15 min suau + 3 × 1 km a ritme de carrera ({r}) amb 2 min al trot + 10 min suau.' },
-      activacio: { t: 'Activació', d: '15–20 min molt suau + 4 rectes de 80 m progressives. Res més.' },
+      suau: { t: 'Rodatge suau', d: 'Z1–Z2: per davall de {z3} ppm. Has de poder parlar mentre corres.' },
+      suauCurt: { t: 'Rodatge curt', d: 'Molt suau (per davall de {z3} ppm). Ha de deixar-te les cames millor que abans.' },
+      llarga: { t: 'Tirada llarga', d: 'Tota a Z1–Z2 (per davall de {z3} ppm). Si et trobes bé, els últims 10 min una mica més alegres.' },
+      series: { t: 'Sèries', d: '10 min suau + 5–6 × 1 km a Z4 ({z4}–{z4max} ppm) amb 2 min al trot + 10 min de tornada a la calma.' },
+      tempo: { t: 'Tempo', d: '15 min suau + 20 min a la part alta de Z3 ({tempo}–{z3max} ppm) + 10 min suau.' },
+      ritmeCursa: { t: 'Ritme de cursa', d: '15 min suau + 3 × 1 km a ritme de carrera ({r}) amb 2 min al trot + 10 min suau.',
+                    curt: '10 min suau + 3 × 2 min a ritme de carrera ({r}) amb 1 min al trot + la resta suau.' },
+      activacio: { t: 'Activació', d: '15 min molt suau + 4 rectes de 80 m progressives. Res més.' },
       descans: { t: 'Descans', d: 'Dia sense córrer. Si vols, caminar, estirar o nadar molt suau.' },
     },
     ritmeCursaGeneric: 'el que penses portar',
     motius: {
-      habit: 'Segueix la teua setmana habitual (sols córrer estos dies).',
-      taper2: 'Falten {n} dies per a {nom}: es baixa el volum (sobretot la tirada) per a arribar fresc sense perdre forma.',
-      setmanaCarrera: "Setmana de {nom}: menys volum, però amb una mica de ritme perquè les cames no s'adormen.",
+      habit: 'Segueix la teua setmana habitual (els dies que sols córrer i les teues durades de les últimes 8 setmanes).',
+      taper: "Posada a punt per a {nom} ({falten}): en estos {dies} dies, {volum} min de córrer, un {red} % menys que el teu volum de les 4 setmanes d'abans ({ref} min), mantenint una mica de ritme (Bosquet i col. 2007).",
+      taperSenseRef: 'Posada a punt per a {nom} ({falten}): sessions curtes i suaus, amb una mica de ritme.',
+      taperTsb: ' TSB previst el dia de la carrera: {tsb}.',
+      taperAltres: " Si l'última setmana no fas els altres esports habituals, hi arribaries amb {tsb2}.",
+      taperDescans: 'Posada a punt per a {nom} ({falten}): este dia es descansa per a baixar el volum un {red} % sense tocar la intensitat; entrenar menys dies no empitjora el rendiment (Bosquet i col. 2007).',
       preCarrera1: 'Demà és {nom}: només cal activar les cames.',
-      preCarrera2: 'Falten 2 dies per a {nom}: descansar ara ajuda a arribar amb les cames fresques.',
       postCarrera: 'Recuperació després de {nom}.',
-      fatigaAlta: 'El teu índex de fatiga està alt: millor descansar o córrer molt suau.',
-      fatigaModerada: "Tens fatiga moderada: es canvia l'entrenament exigent per un de suau.",
-      acwr: 'La càrrega dels últims 7 dies ha pujat molt respecte a la de les últimes 4 setmanes (ràtio > 1,5): es rebaixa un poc.',
-      alertaTsb: 'Alarma: la teua frescor (TSB) és {v}. Per davall de −20 hi ha molta fatiga acumulada.',
-      alertaVfc: "Alarma: la teua VFC més recent ({v} ms) està per davall del teu marge normal (mitjana de 28 dies menys una desviació: {b} ms).",
-      alertaFcRepos: 'Alarma: la teua FC en repòs més recent ({v} ppm) està més de 5 ppm per damunt de la teua mitjana de 28 dies ({b} ppm).',
+      estatBaix: 'Estat de preparació baix per {senyals}: millor descansar o, com a molt, un rodatge molt suau.',
+      estatModerat: 'Estat de preparació moderat per {senyals}: hui, res exigent.',
+      duraAhir: 'Ahir ja vas fer una sessió exigent i hui el teu estat no és bo: mai dues seguides.',
+      polaritzat: "Ja portes {n} sessions exigents en els últims 6 dies: perquè la major part de l'entrenament siga suau (Seiler 2010), hui suau.",
+    },
+    falten: { u: 'falta 1 dia', n: 'falten {n} dies' },
+    senyals: {
+      fcRepos: 'FC en repòs {dif} ppm sobre la teua base',
+      vfc: 'VFC un {dif} % per davall de la teua base',
+      son: 'només {v} de son de mitjana (la teua base: {b})',
+      tsb: 'TSB {v}, quan el teu normal és {b}',
+      hooper: 'qüestionari {v}/28 (la teua base: {b})',
+      hooperItems: 'qüestionari amb {items}',
+      i: ' i ',
     },
     explicaSuggeriments:
-      "Els suggeriments són per als pròxims 14 dies i només per a córrer. Els dies i les durades ixen dels teus hàbits de " +
-      "les últimes 8 setmanes (els dies que més sols córrer; la durada habitual i la tirada més llarga del mes). Abans d'una " +
-      "carrera A o B es baixa el volum de manera progressiva i es manté una mica d'intensitat (posada a punt o «taper»: " +
-      "Bosquet i col. 2007 la situen al voltant del 40–60 % menys de volum en 2 setmanes). La fatiga, la ràtio aguda:crònica " +
-      "i tres alarmes només canvien hui i demà. Les alarmes són: TSB per davall de −20, VFC per davall de la teua mitjana de 28 " +
-      "dies menys una desviació i FC en repòs més de 5 ppm per damunt de la mitjana de 28 dies. Amb una alarma (o fatiga " +
-      "moderada) no es proposa res intens; amb dues o més (o fatiga alta), descans o un rodatge molt curt. No es proposa res els dies amb carrera, amb un entrenament planificat o ja fet. Són " +
-      "orientacions: si et trobes malament o tens dolor, mana el cos.",
+      "Els suggeriments són per als pròxims 14 dies i només per a córrer, amb regles explícites (MODELOS.md): " +
+      "1) Els dies i les durades ixen dels teus hàbits de les últimes 8 setmanes (tirada llarga, una sessió de qualitat i rodatges suaus). " +
+      "2) Abans d'una carrera A o B, posada a punt: 8–14 dies segons la distància (10 per a una mitja), un 41–60 % menys de volum " +
+      "de córrer que en les 4 setmanes d'abans, reducció progressiva, i es manté la intensitat amb sessions curtes a ritme de cursa " +
+      "(Bosquet i col. 2007; Mujika i Padilla 2003). Es comprova que el TSB previst el dia de la carrera siga positiu. " +
+      "3) Hui i demà s'adapten al teu estat de preparació: baix → descans o rodatge molt suau; moderat → res exigent; i mai " +
+      "dues sessions exigents seguides si l'estat no és bo. 4) Com a molt 2 sessions exigents cada 7 dies, perquè la major part " +
+      "siga suau (distribució polaritzada o piramidal, Seiler 2010). Cada suggeriment explica el seu perquè. No es proposa res " +
+      "els dies amb carrera, amb un entrenament planificat o ja fet. Són orientacions: si et trobes malament o tens dolor, mana el cos.",
   },
 
   carreres: {
@@ -372,12 +404,82 @@ var T = {
 
   entreno: {
     trimp: 'TRIMP',
-    estimat: 'estimat (sense FC)',
+    estimat: 'estimada',
+    metodes: {
+      fc: '', ritme: 'càrrega estimada pel ritme', rpe: 'càrrega estimada per RPE', tipus: 'càrrega estimada per durada',
+      semblant: 'càrrega estimada per durada', equip: 'càrrega estimada per durada', general: 'càrrega estimada per durada',
+    },
+    fcAigua: "FC a l'aigua (poc fiable): posa l'RPE",
+    senseCarrega: 'sense càrrega (falta la durada)',
+    rpe: 'RPE {n}',
+    posaRpe: "Toca per a posar l'esforç percebut (RPE)",
     zona: 'Zona {z}',
     lpm: '{n} ppm',
     km: '{n} km',
     desnivell: '+{n} m',
     perKm: '{r} /km',
+  },
+
+  // Qüestionari del matí (Hooper i Mackinnon 1995): 1 = molt, molt bé … 7 = molt, molt malament
+  benestar: {
+    boto: 'Qüestionari del matí',
+    titol: 'Com estàs hui?',
+    intro: "Respon en alçar-te, abans d'entrenar. Tarda 10 segons. 1 = molt, molt bé · 7 = molt, molt malament.",
+    items: {
+      son: { t: "Qualitat del son d'anit", a: 'Molt, molt bona', b: 'Molt, molt dolenta' },
+      estres: { t: 'Estrès', a: 'Molt, molt baix', b: 'Molt, molt alt' },
+      fatiga: { t: 'Fatiga', a: 'Molt, molt baixa', b: 'Molt, molt alta' },
+      dolor: { t: 'Dolor muscular (agulletes)', a: 'Molt, molt baix', b: 'Molt, molt alt' },
+    },
+    curts: { son: 'son', estres: 'estrès', fatiga: 'fatiga', dolor: 'dolor muscular' },
+    jaFet: "Ja l'has fet hui ({total}/28): si vols, canvia'l.",
+    falta: 'Respon les quatre preguntes.',
+    desat: 'Qüestionari desat',
+  },
+
+  // Esforç percebut de la sessió (CR-10 de Foster i col. 2001)
+  rpe: {
+    titol: 'Esforç percebut (RPE)',
+    pregunta: 'Com de dura ha sigut la sessió sencera?',
+    ajuda: "Escala CR-10 de Foster. Contesta uns 30 minuts després d'acabar i pensa en tota la sessió, no només en el final.",
+    escala: ['Repòs', 'Molt, molt fàcil', 'Fàcil', 'Moderada', 'Una mica dura', 'Dura', '', 'Molt dura', '', '', 'Màxima'],
+    esborra: "Esborra l'RPE",
+    falta: 'Tria un valor de 0 a 10.',
+    desat: 'RPE desat',
+    esborrat: 'RPE esborrat',
+  },
+
+  // Paràmetres personals i zones
+  params: {
+    titol: 'Paràmetres i zones',
+    intro: "La càrrega i les zones es calculen amb estos valors. Si en tens un de mesurat, posa'l; si no, l'app diu d'on ix cada estimació.",
+    fcMax: 'FC màxima (ppm)',
+    fcMaxAjuda: "La més alta registrada als teus entrenaments és {v} ppm ({data}). Les fórmules per edat (220 − edat) s'equivoquen fàcilment en ±10 ppm: millor un valor mesurat al final d'una carrera o d'una prova a tota.",
+    fcRepos: 'FC en repòs de referència (ppm)',
+    fcReposAjuda: 'La mediana dels teus últims 60 dies és {v} ppm.',
+    fcReposSense: 'No hi ha prou dades de FC en repòs dels últims 60 dies.',
+    lthr: 'FC de llindar (LTHR, ppm)',
+    lthrAjuda: "Buit = no mesurada. Prova de Friel: 30 min a tota, en solitari; la FC mitjana dels últims 20 min és la teua LTHR.",
+    ritme: 'Ritme de llindar (min:s per km)',
+    ritmeRiegel: 'Buit = estimat amb Riegel (1981) a partir de {nom} ({temps} en {dist} km): {r}.',
+    ritmeSense: 'Buit = sense estimació. Afig una carrera amb la marca anterior o el resultat per a poder estimar-lo.',
+    metode: 'Zones de FC',
+    metodes: { karvonen: 'FC de reserva (Karvonen)', lthr: "% de l'LTHR (Friel)" },
+    metodeAjuda: "Per a fer servir les zones per LTHR cal posar l'LTHR.",
+    zones: 'Zones amb estos valors',
+    colZona: 'Zona',
+    colFc: 'FC (ppm)',
+    colRang: '% ',
+    rangsKarvonen: ['50–60 % FCR', '60–70 % FCR', '70–80 % FCR', '80–90 % FCR', '90–100 % FCR'],
+    rangsLthr: ['< 85 % LTHR', '85–89 %', '90–94 %', '95–99 %', '≥ 100 % LTHR'],
+    errors: {
+      fcMax: 'La FC màxima ha de ser un número de 150 a 230.',
+      fcRepos: 'La FC en repòs ha de ser un número de 30 a 90.',
+      lthr: "L'LTHR ha de ser un número de 120 a 220 i menor que la FC màxima.",
+      ritme: 'Escriu el ritme com 4:30 (minuts:segons per km).',
+      metode: "Per a fer servir les zones per LTHR cal posar l'LTHR.",
+    },
+    desat: 'Paràmetres desats',
   },
 
   esports: {

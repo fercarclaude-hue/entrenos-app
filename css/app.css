@@ -362,25 +362,12 @@ table.taula th:first-child, table.taula td:first-child { text-align: left; }
 .donut.sel .d-llegenda button[aria-pressed="false"] { opacity: .45; }
 .nota { font-size: var(--fs-xs); color: var(--ink-2); margin: 8px 0 0; }
 
-/* ===== Fatiga ===== */
+/* ===== Estat de preparació (capçalera i detall d'un dia) ===== */
 .hero-fatiga { margin-bottom: 4px; }
 .etiqueta-estat.gran { font-size: var(--fs-xl); margin-top: 0; }
 .etiqueta-estat.gran .punt { width: 14px; height: 14px; }
 .detall-fatiga { margin-top: 8px; border-top: 1px solid var(--grid); padding-top: 12px; min-height: 60px; }
 .detall-cap { font-size: var(--fs-s); margin-bottom: 4px; }
-.factors { margin-top: 6px; }
-.factor { display: grid; grid-template-columns: 1fr 76px; column-gap: 12px; row-gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--grid); align-items: center; }
-.factor:last-child { border-bottom: 0; }
-.factor .nom { font-size: var(--fs-s); font-weight: 600; }
-.factor .det { font-size: var(--fs-xs); color: var(--ink-2); grid-column: 1; }
-.factor .det.fases { grid-column: 1 / -1; }
-.factor .barra { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); }
-.factor .barra::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--axis); }
-.factor .barra i { position: absolute; top: 0; bottom: 0; }
-.factor .barra i.mes { left: 50%; background: var(--div-neg); border-radius: 0 4px 4px 0; }
-.factor .barra i.menys { right: 50%; background: var(--div-pos); border-radius: 4px 0 0 4px; }
-.factor .efecte { font-size: 11px; text-align: center; }
-.ef-mes { color: var(--critical-ink); } .ef-menys { color: var(--accent-ink); } .ef-neutre { color: var(--ink-3); }
 .cal-explica { padding: 0 4px 8px; }
 .cal-explica details.com { margin-top: 0; }
 
@@ -429,3 +416,46 @@ body:has(.composer) .bandes { bottom: calc(var(--tab-h) + var(--safe-b) + 72px);
 .avui .avui-motius li { margin: 3px 0; }
 .avui .avui-dema { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-s); color: var(--ink-2); }
 .avui .avui-dema b { color: var(--ink); font-weight: 600; }
+
+/* ---------- Capçalera amb dos botons (qüestionari + actualitza) ---------- */
+.cap-accions { display: flex; gap: 8px; flex: none; }
+.btn-icona.pendent { position: relative; }
+.btn-icona.pendent::after {
+  content: ""; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 2px var(--page);
+}
+
+/* ---------- Qüestionari del matí (escales 1-7) ---------- */
+.escala7 { margin-top: 4px; }
+.escala7 .segmentat label { font-variant-numeric: tabular-nums; }
+.extrems { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-xs); color: var(--ink-2); margin: 4px 2px 0; }
+.extrems span:last-child { text-align: right; }
+
+/* ---------- RPE (CR-10) ---------- */
+.rpe-sessio { margin: 16px 0 0; }
+.llista-rpe { display: grid; gap: 2px; padding: 2px; border-radius: var(--r-ctl); background: var(--surface-3); }
+.llista-rpe label { margin: 0; font-weight: 400; font-size: var(--fs-m); }
+.llista-rpe input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.llista-rpe span { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; cursor: pointer; }
+.llista-rpe span b { width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.llista-rpe input:checked + span { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.llista-rpe input:focus-visible + span { outline: 2px solid var(--accent); }
+.entreno .metode { white-space: nowrap; }
+
+/* ---------- Estat de preparació ---------- */
+.sub-h { font-size: var(--fs-s); font-weight: 600; margin: 16px 0 6px; }
+.marcadors { margin-top: 8px; }
+.marcador .val .btn { margin: -4px 0; }
+.prep-capdies, .prep-graella { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.prep-capdies span { text-align: center; font-size: var(--fs-xs); color: var(--ink-2); font-weight: 600; }
+.prep-dia {
+  height: 26px; border: 0; border-radius: 6px; background: var(--c); cursor: pointer; padding: 0;
+  box-shadow: inset 0 0 0 2px var(--surface); /* separació de 2 px entre quadres */
+}
+.prep-dia.buit { background: var(--surface-2); cursor: default; }
+.prep-dia.hui { outline: 2px solid var(--ink); outline-offset: 1px; }
+.prep-dia.sel { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); }
+.prep-llegenda { margin: 10px 0 0; font-size: var(--fs-xs); }
+.prep-llegenda i { border-radius: 3px; }
+.marcadors .marcador .det { display: block; }
+.marcadors .marcador .det + .det { margin-top: 2px; }

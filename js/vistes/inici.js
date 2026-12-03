@@ -1,44 +1,42 @@
-// Pestanya Inici: estat de hui, recuperació, pròxima carrera, càrrega i darrers entrenaments.
+// Pestanya Inici: entrenament de hui, estat de preparació, càrrega, pròxima carrera, gràfiques i darrers entrenaments.
 var VistaInici = (function () {
-  const COLOR_ESTAT = { fresc: 'var(--good)', equilibrat: 'var(--accent)', carregat: 'var(--warning)', moltCarregat: 'var(--critical)' };
+  // ---------- càrrega d'entrenament (CTL/ATL/TSB) ----------
+  const COLOR_TSB = { pitjor: 'var(--critical)', millor: 'var(--good)', normal: 'var(--accent)' };
 
-  function targetaEstat(e) {
+  function targetaCarrega(e) {
     const u = e.serie[e.serie.length - 1];
     if (!u) return '';
-    const est = Model.estatTsb(u.tsb);
-    const acwrAlt = u.acwr !== null && u.acwr > (e.dades.params.acwr_aviso || 1.5);
-    return `<section class="card" aria-labelledby="h-estat">
-      <h2 id="h-estat">${F.esc(T.inici.estat)}</h2>
+    const TI = T.inici, mT = e.prep.marcadors.tsb;
+    const rel = mT.disponible ? (mT.pitjor ? 'pitjor' : mT.millor ? 'millor' : 'normal') : null;
+    const fi = Model.fiabilitatCtl(e.serie);
+    const desde = Model.sumarDies(e.hui, -27);
+    const recents = e.dades.entrenos.filter(x => x.dia >= desde && x.trimp > 0);
+    const estimades = recents.filter(x => x.estimat).length;
+    const notes = [];
+    if (u.acwr !== null) notes.push(F.t(TI.acwrInfo, { v: F.fix(u.acwr, 2) }));
+    if (estimades) notes.push(F.t(TI.metodesHui, { n: estimades, total: recents.length }));
+    return `<section class="card" aria-labelledby="h-carrega">
+      <h2 id="h-carrega">${F.esc(TI.carrega)}</h2>
       <div class="hero">${F.signe(u.tsb, 0)}</div>
-      <div class="muted">${F.esc(T.inici.frescor)}</div>
-      <div class="etiqueta-estat"><span class="punt" style="background:${COLOR_ESTAT[est]}"></span>${F.esc(T.inici.estatsTsb[est])}</div>
+      <div class="muted">${F.esc(TI.frescor)}</div>
+      ${rel ? `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_TSB[rel]}"></span>${F.esc(TI.tsbRelatiu[rel])}</div>
+        <div class="muted">${F.esc(F.t(TI.tsbBase, { b: F.signe(mT.base, 0) }))}</div>` : ''}
       <div class="xifres">
-        <div class="xifra"><div class="v">${F.num(u.ctl0)}</div><div class="l">${F.esc(T.inici.forma)}</div></div>
-        <div class="xifra"><div class="v">${F.num(u.atl0)}</div><div class="l">${F.esc(T.inici.fatiga)}</div></div>
-        <div class="xifra"><div class="v">${u.acwr === null ? T.app.sense : F.fix(u.acwr, 2)}</div><div class="l">${F.esc(T.inici.acwr)}</div></div>
+        <div class="xifra"><div class="v">${F.num(u.ctl0)}</div><div class="l">${F.esc(TI.forma)}</div></div>
+        <div class="xifra"><div class="v">${F.num(u.atl0)}</div><div class="l">${F.esc(TI.atl)}</div></div>
+        <div class="xifra"><div class="v">${F.num(u.trimp)}</div><div class="l">${F.esc(TI.carregaHui)}</div></div>
       </div>
-      ${u.trimp > 0 ? `<p class="muted">${F.esc(F.t(T.inici.trimpHui, { n: F.num(u.trimp) }))}</p>` : ''}
-      ${acwrAlt ? `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(F.t(T.inici.acwrAvis, { llindar: F.fix(e.dades.params.acwr_aviso || 1.5, 1) }))}</div>` : ''}
-      ${UI.comEsCalcula(T.inici.explicaCarrega)}
+      ${fi.fiable ? '' : `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(F.t(TI.ctlPocFiable, { n: fi.dies }))}</div>`}
+      ${notes.map(n => `<p class="nota">${F.esc(n)}</p>`).join('')}
+      <p style="margin:8px 0 0"><button class="btn text" type="button" data-obrir-params style="padding-left:0">⚙️ ${F.esc(TI.botoParams)}</button></p>
+      ${UI.comEsCalcula(TI.explicaCarrega)}
     </section>`;
   }
 
-  // ---------- fatiga i recuperació ----------
-  const COLOR_FATIGA = { recuperat: 'var(--good)', normal: 'var(--accent)', moderada: 'var(--warning)', alta: 'var(--critical)' };
-  const DIES_GRAFIC_FATIGA = 60;
-
-  function fmtFactor(clau, v, f) {
-    switch (clau) {
-      case 'vfc': return F.num(v) + ' ms';
-      case 'carrega': return F.t(T.inici.trimpDia, { n: F.num(v) });
-      case 'fcRepos': return F.t(T.entreno.lpm, { n: F.num(v) });
-      case 'son': case 'sonReparador': return F.hores(v);
-      case 'passos': return F.num(v);
-      case 'freqResp': return F.t(T.inici.respMin, { n: F.num(v, 1) });
-      case 'tempCanell': return f ? F.t(T.inici.sobreBase, { n: F.signe(v - f.base, 1) }) : F.num(v, 1) + ' °C';
-      default: return F.num(v, 1);
-    }
-  }
+  // ---------- estat de preparació (readiness) ----------
+  const COLOR_PREP = { bo: 'var(--good)', moderat: 'var(--warning)', baix: 'var(--critical)', insuficient: 'var(--ink-3)' };
+  const SETMANES_HIST = 8;
+  let diaPrep = null;
 
   // "Anit: profund 1 h 31 · REM 1 h 48 · essencial 3 h 07 · despert 11 min · sense fase 1 h 43"
   function fasesSon(diari, dia) {
@@ -50,75 +48,122 @@ var VistaInici = (function () {
     return sense > 0.05 ? fases + ' · ' + F.t(T.inici.senseFase, { o: F.durada(sense * 60) }) : fases;
   }
 
-  function filaFactor(f, diari, dia) {
-    const nom = T.inici.factors[f.clau];
-    const efecte = f.z > 0.5 ? 'mes' : f.z < -0.5 ? 'menys' : 'neutre';
-    const amp = Math.min(50, Math.abs(f.contribucio || 0) / 0.6 * 50);
-    const det = f.clau === 'tempCanell' ? fmtFactor(f.clau, f.valor, f) : fmtFactor(f.clau, f.valor) + ' · ' + F.t(T.inici.base, { valor: fmtFactor(f.clau, f.base) });
-    const extra = f.clau === 'son' ? fasesSon(diari, dia) : '';
-    return `<div class="factor">
-      <div class="nom">${F.esc(nom)}</div>
-      <div class="barra" aria-hidden="true">${amp > 0.5 ? `<i class="${f.contribucio > 0 ? 'mes' : 'menys'}" style="width:${amp.toFixed(1)}%"></i>` : ''}</div>
-      <div class="det">${F.esc(det)}</div>
-      <div class="efecte ef-${efecte}">${F.esc(T.inici.efecte[efecte])}</div>
-      ${extra ? `<div class="det fases">${F.esc(extra)}</div>` : ''}
+  // Una fila per marcador: valor, estat respecte a la teua base i el detall (base i canvi que compta)
+  function filaMarcador(nom, valor, estat, det, extra) {
+    const TP = T.inici.prep;
+    return `<div class="marcador">
+      <div class="nom">${F.esc(nom)}</div><div class="val">${F.esc(valor)}</div>
+      <div class="det"><span class="est-${estat === 'sense' ? 'normal' : estat === 'compta' ? 'normal' : estat}">${F.esc(TP.estatMarcador[estat])}</span>${det ? ' · ' + F.esc(det) : ''}</div>
+      ${extra ? `<div class="det">${extra}</div>` : ''}
     </div>`;
   }
+  const estatDe = (m) => (!m.disponible ? 'sense' : m.pitjor ? 'pitjor' : m.millor ? 'millor' : 'normal');
 
-  function detallFatiga(e, d) {
-    if (!d) return '';
-    const cap = `<div class="detall-cap"><b>${F.esc(F.t(T.inici.detallDia, { data: F.dataLlarga(d.dia) }))}</b></div>`;
-    const absents = d.factors.filter(f => !f.disponible).map(f => T.inici.factors[f.clau].replace(/ \(.*\)$/, ''));
-    const nota = absents.length ? `<p class="nota">${F.esc(F.t(T.inici.senseDadesFactors, { llista: absents.join(', ') }))}</p>` : '';
-    if (d.index === null) return cap + `<p class="buit-petit">${F.esc(T.inici.senseIndex)}</p>` + nota;
-    const estat = `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_FATIGA[d.estat]}"></span>${F.esc(T.inici.estatsFatiga[d.estat])}
-      <span class="muted" style="font-weight:400">· ${F.esc(F.t(T.inici.index, { n: F.signe(d.index, 2) }))}</span></div>`;
-    return cap + estat + '<div class="factors">' + d.factors.filter(f => f.disponible).map(f => filaFactor(f, e.dades.diari, d.dia)).join('') + '</div>' + nota;
+  function marcadorsHtml(e, p, esHui) {
+    const TP = T.inici.prep, M = p.marcadors, H = p.hooper, files = [];
+    // Qüestionari primer: els indicadors subjectius pesen més (Saw i col. 2016)
+    if (H) {
+      const det = F.t(TP.hooperItems, H.items) + ' · ' + (H.base !== null
+        ? F.t(TP.hooperBase, { b: F.num(H.base, 1), l: F.num(H.llindar, 1) })
+        : F.t(TP.hooperSenseBase, { n: H.nBase }));
+      const alts = H.itemsAlts.length ? F.esc(F.t(TP.hooperAlt, { llista: H.itemsAlts.map(i => T.benestar.curts[i] + ' ' + H.items[i] + '/7').join(', ') })) : '';
+      files.push(filaMarcador(TP.marcadors.hooper, H.valor + '/28', H.pitjor ? 'pitjor' : 'normal', det, alts));
+    } else {
+      files.push(`<div class="marcador"><div class="nom">${F.esc(TP.marcadors.hooper)}</div>
+        <div class="val">${esHui ? `<button class="btn secundari petit" type="button" data-obrir-benestar>${F.esc(TP.hooperFesLo)}</button>` : T.app.sense}</div>
+        <div class="det">${F.esc(esHui ? TP.hooperPendent : TP.estatMarcador.sense)}</div></div>`);
+    }
+    const fc = M.fcRepos;
+    files.push(filaMarcador(TP.marcadors.fcRepos, fc.disponible ? F.t(T.entreno.lpm, { n: F.num(fc.valor) }) : T.app.sense, estatDe(fc),
+      fc.disponible ? F.t(TP.detFcRepos, { dif: F.signe(fc.dif, 1), b: F.num(fc.base, 1), m: F.num(fc.swc, 1) }) : TP.senseDades));
+    const so = M.son;
+    files.push(filaMarcador(TP.marcadors.son, so.disponible ? F.hores(so.valor) : T.app.sense, estatDe(so),
+      so.disponible ? F.t(TP.detSon, { dif: F.signe(so.dif * 60, 0) + ' min', b: F.hores(so.base), m: F.num(so.swc * 60, 0) + ' min' }) : TP.senseDades,
+      esHui ? F.esc(fasesSon(e.dades.diari, p.dia) || fasesSon(e.dades.diari, Model.sumarDies(p.dia, -1))) : ''));
+    const ts = M.tsb;
+    files.push(filaMarcador(TP.marcadors.tsb, ts.disponible ? F.signe(ts.valor, 0) : T.app.sense, estatDe(ts),
+      ts.disponible ? F.t(TP.detTsb, { b: F.signe(ts.base, 0), m: F.num(ts.swc, 0) }) : TP.senseDadesTsb));
+    const v = M.vfc;
+    files.push(filaMarcador(TP.marcadors.vfc, v.disponible ? F.num(v.valor) + ' ms' : T.app.sense, p.vfcSola ? 'compta' : estatDe(v),
+      v.disponible ? F.t(TP.detVfc, { dif: F.signe(v.dif, 0), b: F.num(v.base), m: F.num(v.swc, 0) }) : TP.senseDades,
+      F.esc(p.vfcSola ? TP.vfcSola : TP.notaVfc)));
+    return '<div class="marcadors">' + files.join('') + '</div>';
   }
 
-  function targetaFatiga(e) {
-    const f = e.fatiga || [];
-    const avui = f[f.length - 1];
+  function etiquetaEstat(estat, gran) {
+    return `<div class="etiqueta-estat${gran ? ' gran' : ''}"><span class="punt" style="background:${COLOR_PREP[estat]}"></span>${F.esc(T.inici.prep.estats[estat])}</div>`;
+  }
+
+  // Graella de les últimes setmanes (dilluns a diumenge), un quadre per dia amb el color de l'estat
+  function graellaPrep(e) {
+    const ini = Model.sumarDies(Model.dilluns(e.hui), -7 * (SETMANES_HIST - 1));
+    const fi = Model.sumarDies(Model.dilluns(e.hui), 6);
+    let cel = '';
+    for (let dia = ini; dia <= fi; dia = Model.sumarDies(dia, 1)) {
+      if (dia > e.hui) { cel += '<span class="prep-dia buit" aria-hidden="true"></span>'; continue; }
+      const p = Model.preparacio(e.oPrep, dia);
+      cel += `<button type="button" class="prep-dia${dia === e.hui ? ' hui' : ''}${dia === diaPrep ? ' sel' : ''}" data-prep-dia="${dia}"
+        style="--c:${COLOR_PREP[p.estat]}" aria-pressed="${dia === diaPrep}"
+        aria-label="${F.esc(F.dataLlarga(dia) + ': ' + T.inici.prep.estats[p.estat])}"></button>`;
+    }
+    const TP = T.inici.prep;
+    return `<div class="prep-capdies" aria-hidden="true">${T.calendari.diesSetmana.map(d => `<span>${d}</span>`).join('')}</div>
+      <div class="prep-graella">${cel}</div>
+      <div class="g-llegenda prep-llegenda">${['bo', 'moderat', 'baix', 'insuficient'].map(k =>
+        `<span><i style="background:${COLOR_PREP[k]}"></i>${F.esc(TP.estats[k])}</span>`).join('')}</div>`;
+  }
+
+  function detallPrep(e, dia) {
+    const p = dia === e.hui ? e.prep : Model.preparacio(e.oPrep, dia);
+    return `<div class="detall-cap"><b>${F.esc(F.t(T.inici.prep.detallDia, { data: F.dataLlarga(dia) }))}</b></div>` +
+      etiquetaEstat(p.estat) + marcadorsHtml(e, p, false);
+  }
+
+  function targetaPreparacio(e) {
+    const p = e.prep, TP = T.inici.prep;
     const diesDiari = Object.keys(e.dades.diari).sort();
     const ultimDia = diesDiari[diesDiari.length - 1];
     const avisos = [];
     if (ultimDia && Model.diesEntre(ultimDia, e.hui) >= 2) avisos.push(F.t(T.inici.dadesAntigues, { data: F.dataSenseDia(ultimDia) }));
-    if (avui && avui.factors.some(x => (x.clau === 'freqResp' || x.clau === 'tempCanell') && x.z >= 2)) avisos.push(T.inici.alertaMalaltia);
-    const cap = avui && avui.index !== null
-      ? `<div class="hero-fatiga"><div class="etiqueta-estat gran"><span class="punt" style="background:${COLOR_FATIGA[avui.estat]}"></span>${F.esc(T.inici.estatsFatiga[avui.estat])}</div>
-         <div class="muted">${F.esc(F.t(T.inici.index, { n: F.signe(avui.index, 2) }))} · ${F.esc(T.inici.llegirIndex)}</div></div>`
-      : `<p class="buit-petit">${F.esc(T.inici.senseIndex)}</p>`;
-    return `<section class="card" aria-labelledby="h-fat">
-      <h2 id="h-fat">${F.esc(T.inici.fatiga)}${ultimDia ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultimDia, e.hui) }))}</span>` : ''}</h2>
-      ${cap}
+    if (p.avisMalaltia) avisos.push(T.inici.alertaMalaltia);
+    return `<section class="card" aria-labelledby="h-prep">
+      <h2 id="h-prep">${F.esc(TP.titol)}${ultimDia ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultimDia, e.hui) }))}</span>` : ''}</h2>
+      <div class="hero-fatiga">${etiquetaEstat(p.estat, true)}<div class="muted">${F.esc(TP.resum[p.estat])}</div></div>
       ${avisos.map(a => `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(a)}</div>`).join('')}
-      <div id="g-fatiga" style="margin-top:12px"></div>
-      <p class="nota">${F.esc(T.inici.tocaUnDia)}</p>
-      <div id="detall-fatiga" class="detall-fatiga" aria-live="polite"></div>
-      ${UI.comEsCalcula(T.inici.explicaFatiga)}
+      ${marcadorsHtml(e, p, true)}
+      <h3 class="sub-h">${F.esc(TP.historial)}</h3>
+      <div id="hist-prep">${graellaPrep(e)}</div>
+      <p class="nota">${F.esc(TP.tocaUnDia)}</p>
+      <div id="detall-prep" class="detall-fatiga" aria-live="polite"${diaPrep ? '' : ' hidden'}>${diaPrep ? detallPrep(e, diaPrep) : ''}</div>
+      ${UI.comEsCalcula(TP.explica)}
     </section>`;
   }
 
-  function pintarFatiga(e) {
-    const cont = document.getElementById('g-fatiga');
-    if (!cont || !e.fatiga || !e.fatiga.length) return;
-    const f = e.fatiga.slice(-DIES_GRAFIC_FATIGA);
-    const detall = document.getElementById('detall-fatiga');
-    const mostrar = (i) => { detall.innerHTML = detallFatiga(e, f[i]); };
-    G.linies(cont, {
-      etiquetes: f.map(x => x.dia),
-      series: [{ nom: T.inici.fatiga, color: 'var(--ink-2)', valors: f.map(x => x.index) }],
-      format: v => F.signe(v, 2), formatEix: v => F.num(v, 1), formatX: F.dataMinima, alt: 160,
-      ambZero: true, areaDivergent: true, areaInvertida: true, etiquetaDirecta: false,
-      descripcio: T.inici.graficFatiga,
-      tooltip: i => `<b>${F.esc(F.dataCurta(f[i].dia))}</b>` + (f[i].index === null
-        ? `<div>${F.esc(T.app.sense)}</div>`
-        : `<div>${F.esc(T.inici.estatsFatiga[f[i].estat])}: <b>${F.signe(f[i].index, 2)}</b></div>`),
-      alTocar: mostrar,
-    });
-    let i = f.length - 1;
-    while (i > 0 && f[i].index === null) i--;
-    mostrar(i);
+  function lligarPreparacio(cont, e) {
+    cont.querySelectorAll('[data-prep-dia]').forEach(b => b.addEventListener('click', () => {
+      diaPrep = diaPrep === b.dataset.prepDia ? null : b.dataset.prepDia;
+      cont.querySelectorAll('[data-prep-dia]').forEach(x => {
+        const si = x.dataset.prepDia === diaPrep;
+        x.classList.toggle('sel', si); x.setAttribute('aria-pressed', String(si));
+      });
+      const det = document.getElementById('detall-prep');
+      det.hidden = !diaPrep;
+      det.innerHTML = diaPrep ? detallPrep(e, diaPrep) : '';
+    }));
+  }
+
+  // ---------- entrenaments sense RPE (hui i ahir) ----------
+  function targetaRpePendents(e) {
+    const ahir = Model.sumarDies(e.hui, -1);
+    const pendents = e.dades.entrenos.filter(x => x.dia >= ahir && x.dia <= e.hui && (x.rpe === null || x.rpe === undefined)).reverse();
+    if (!pendents.length) return '';
+    const TI = T.inici, c = e.cal;
+    const cal = c.kRpe ? F.t(TI.rpeCalibrat, { n: c.kRpe.n, k: F.num(c.kRpe.valor, 2) }) : F.t(TI.rpeCalibracio, { n: c.nRpe, min: c.minRpe });
+    return `<section class="card" aria-labelledby="h-rpe">
+      <h2 id="h-rpe">${F.esc(TI.rpePendents)}</h2>
+      ${pendents.map(x => UI.filaEntreno(x, e.hui)).join('')}
+      <p class="nota">${F.esc(TI.rpePendentsAjuda)} ${F.esc(cal)}</p>
+    </section>`;
   }
 
   function targetaActivitat(e) {
@@ -164,15 +209,13 @@ var VistaInici = (function () {
       <div class="xips" role="group" aria-label="${F.esc(T.inici.periode)}">
         ${Object.keys(T.inici.periodes).map(p => `<button class="xip" type="button" data-periode="${p}" aria-pressed="${p === periodeDonut}">${F.esc(T.inici.periodes[p])}</button>`).join('')}
       </div>
-      <div id="g-donut"></div>${UI.comEsCalcula('')}</section>`;
+      <div id="g-donut"></div>${UI.comEsCalcula(T.inici.explicaDonut)}</section>`;
   }
 
   function pintarDonut(e) {
     const cont = document.getElementById('g-donut');
     if (!cont) return;
     const card = cont.closest('.card');
-    const p = card.querySelector('details.com p');
-    if (p) p.textContent = F.t(T.inici.explicaDonut, { f: F.num(e.dades.params.trimp_min_sin_fc || 1.2, 1) });
     card.querySelectorAll('.xip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.periode === periodeDonut)));
     const desde = Model.iniciPeriode(periodeDonut, e.hui);
     const perTipus = Model.repartiment(e.dades.entrenos, desde, e.hui);
@@ -230,7 +273,7 @@ var VistaInici = (function () {
     if (!serie.length) return;
     const etiquetes = serie.map(x => x.dia);
     const forma = { nom: T.inici.forma, color: 'var(--e-running)', valors: serie.map(x => x.ctl) };
-    const fatiga = { nom: T.inici.fatiga, color: 'var(--e-basketball)', valors: serie.map(x => x.atl) };
+    const fatiga = { nom: T.inici.atl, color: 'var(--e-basketball)', valors: serie.map(x => x.atl) };
     document.getElementById('ll-carrega').innerHTML = G.llegenda([forma, fatiga]);
     G.linies(document.getElementById('g-carrega'), {
       etiquetes, series: [Object.assign({}, forma, { nom: 'CTL' }), Object.assign({}, fatiga, { nom: 'ATL' })],
@@ -245,8 +288,7 @@ var VistaInici = (function () {
       etiquetes, series: [{ nom: 'TSB', color: 'var(--ink-2)', valors: serie.map(x => x.tsb) }],
       format: v => F.signe(v, 0), formatEix: v => F.num(v), formatX: F.dataMinima, alt: 160, ambZero: true,
       areaDivergent: true, etiquetaDirecta: false, descripcio: T.inici.graficTsb,
-      tooltip: i => `<b>${F.esc(F.dataCurta(etiquetes[i]))}</b><div>${F.esc(T.inici.frescor)}: <b>${F.signe(serie[i].tsb, 0)}</b></div>
-        <div>${F.esc(T.inici.estatsTsb[Model.estatTsb(serie[i].tsb)])}</div>`,
+      tooltip: i => `<b>${F.esc(F.dataCurta(etiquetes[i]))}</b><div>${F.esc(T.inici.frescor)}: <b>${F.signe(serie[i].tsb, 0)}</b></div>`,
     });
 
     const setm = Model.setmanes(e.dades.entrenos, e.hui, 12);
@@ -284,12 +326,12 @@ var VistaInici = (function () {
   function targetaAvui(e) {
     const TA = T.inici.avui, TC = T.calendari, d = e.dades, hui = e.hui, dema = Model.sumarDies(hui, 1);
     const sg = Model.suggeriments({ hui, entrenos: d.entrenos, carreres: d.carreres, planificats: d.planificats,
-      fatiga: e.fatiga, serie: e.serie, params: d.params, diari: d.diari }, 2);
+      serie: e.serie, P: e.P, prep: e.prep }, 2);
     suggsHui = sg.llista;
     const motius = (llista) => llista.length ? `<ul class="avui-motius" aria-label="${F.esc(TA.motius)}">` +
       llista.map(m => `<li>${F.esc(VistaCalendari.textMotiu(m))}</li>`).join('') + '</ul>' : '';
     const suggeriment = (s) => {
-      const t = VistaCalendari.textSuggeriment(s);
+      const t = VistaCalendari.textSuggeriment(s, e.P);
       const det = [s.durada ? F.durada(s.durada) : '', s.intensitat ? TC.intensitats[s.intensitat] : ''].filter(Boolean).join(' · ');
       return `<div class="avui-principal"><span class="ico" aria-hidden="true">${s.esport ? '🏃' : '😴'}</span>
           <div><div class="t">${F.esc(t.titol)}</div>${det ? `<div class="muted">${F.esc(det)}</div>` : ''}</div></div>
@@ -317,9 +359,9 @@ var VistaInici = (function () {
     } else if (plans.length) {
       const intens = plans.some(p => (p.intensitat === 'moderada' || p.intensitat === 'alta') && !Model.planificatFet(p, d.entrenos, Esports.grup));
       cos = `<div class="muted etq-avui">${F.esc(TA.planificat)}</div>` + plans.map(filaPlan).join('') +
-        (intens && sg.nivell ? `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(TA.avisIntens)}</div>` +
-          motius([sg.fatiga && sg.fatiga.estat === 'alta' ? { clau: 'fatigaAlta' } : sg.fatiga && sg.fatiga.estat === 'moderada' ? { clau: 'fatigaModerada' } : null,
-            sg.acwrAlt ? { clau: 'acwr' } : null].filter(Boolean).concat(sg.alertes)) : '');
+        (intens && (e.prep.estat === 'baix' || e.prep.estat === 'moderat')
+          ? `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(TA.avisIntens)}</div>` +
+            motius([{ clau: e.prep.estat === 'baix' ? 'estatBaix' : 'estatModerat', prep: e.prep }]) : '');
     } else if (fets.length) {
       cos = `<div class="muted etq-avui">${F.esc(TA.jaFet)}</div>` + fets.map(x => UI.filaEntreno(x, hui)).join('');
     } else if (sHui) {
@@ -336,7 +378,7 @@ var VistaInici = (function () {
     const sDema = sg.llista.find(s => s.dia === dema);
     const textDema = cDema ? '🏁 ' + cDema.nom
       : pDema.length ? pDema.map(p => p.tipus || Esports.info(p.esport).nom).join(' + ') + ' (' + TC.planificat.toLowerCase() + ')'
-      : sDema ? VistaCalendari.textSuggeriment(sDema).titol + (sDema.durada ? ' · ' + F.durada(sDema.durada) : '')
+      : sDema ? VistaCalendari.textSuggeriment(sDema, e.P).titol + (sDema.durada ? ' · ' + F.durada(sDema.durada) : '')
       : TA.demaRes;
     return `<section class="card avui" aria-labelledby="h-avui">
       <h2 id="h-avui">${F.esc(TA.titol)}<a class="accio" href="#calendari">${F.esc(TA.veureCalendari)}</a></h2>
@@ -347,15 +389,19 @@ var VistaInici = (function () {
 
   function render(cont, e) {
     const sub = F.esc(F.dataLlarga(e.hui)) + (e.rebut ? ' · ' + F.esc(F.t(T.app.actualitzat, { quan: F.quan(e.rebut) })) : '');
+    const fetHui = !!e.dades.benestar[e.hui];
+    const botoBenestar = `<button class="btn-icona${fetHui ? '' : ' pendent'}" id="btn-benestar" type="button" data-obrir-benestar
+      aria-label="${F.esc(T.benestar.boto + (fetHui ? '' : ' · ' + T.inici.prep.hooperPendent))}">${UI.ICONES.benestar}</button>`;
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
-    cont.innerHTML = UI.cap(T.inici.hui, sub, boto) + '<main>' +
-      targetaAvui(e) + targetaEstat(e) + targetaFatiga(e) + targetaActivitat(e) + targetaCarrera(e) + targetaDonut() + targetesGrafics() + targetaDarrers(e) +
+    cont.innerHTML = UI.cap(T.inici.hui, sub, `<div class="cap-accions">${botoBenestar}${boto}</div>`) + '<main>' +
+      targetaAvui(e) + targetaRpePendents(e) + targetaPreparacio(e) + targetaCarrega(e) + targetaActivitat(e) + targetaCarrera(e) +
+      targetaDonut() + targetesGrafics() + targetaDarrers(e) +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
-    pintarFatiga(e);
     pintarDonut(e);
+    lligarPreparacio(cont, e);
     cont.querySelectorAll('[data-acceptar-hui]').forEach(b => b.addEventListener('click', () =>
-      VistaCalendari.acceptar(suggsHui[Number(b.dataset.acceptarHui)], b)));
+      VistaCalendari.acceptar(suggsHui[Number(b.dataset.acceptarHui)], b, e.P)));
     cont.querySelectorAll('[data-periode]').forEach(b => b.addEventListener('click', () => { periodeDonut = b.dataset.periode; pintarDonut(e); }));
   }
 

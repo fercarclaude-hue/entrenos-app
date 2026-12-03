@@ -13,40 +13,46 @@ var Context = (function () {
 
   function construir(e) {
     const L = [];
-    const hui = e.hui, d = e.dades, p = d.params || {};
+    const hui = e.hui, d = e.dades, P = e.P;
     const ultimEntreno = d.entrenos.length ? d.entrenos[d.entrenos.length - 1].data : '—';
     const ultimDiari = Object.keys(d.diari).sort().pop() || '—';
     L.push('Hui: ' + hui + ' (' + diaSetmana(hui) + '). Últim entrenament registrat: ' + ultimEntreno +
       '. Últim dia amb dades diàries: ' + ultimDiari + '.');
-    L.push('Paràmetres: FC màx ' + (p.fc_max || 203) + ' ppm; FC repòs de referència ' + (p.fc_reposo_ref || 48) +
-      ' ppm; zones FC: Z2 <152, Z3 152-167, Z4 168-183, Z5 >183. Càrrega = TRIMP de Banister; per a esports sense FC ' +
-      "(bàsquet, futbol) el TRIMP és estimat per durada.");
+    const zones = P.zones.map(z => 'Z' + z.z + ' ' + (z.min === null ? '<' + P.zones[1].min : z.min + '-' + z.max)).join(', ');
+    L.push('Paràmetres: FC màx ' + P.fcMax + ' ppm; FC repòs de referència ' + P.fcRepos + ' ppm; LTHR ' +
+      (P.lthr ? P.lthr + ' ppm' : 'no mesurada') + '; ritme de llindar ' + (P.ritmeLlindar ? ritme(P.ritmeLlindar) +
+      (P.fontRitme && P.fontRitme.tipus === 'riegel' ? ' (estimat amb Riegel a partir de ' + P.fontRitme.nom + ')' : ' (configurat)') : 'desconegut') +
+      '. Zones FC (' + (P.metodeZones === 'lthr' ? '% LTHR, Friel' : 'Karvonen, FC de reserva') + '): ' + zones + '.');
+    L.push("Càrrega de cada sessió = TRIMP de Banister amb FC; si no hi ha FC fiable: córrer → rTSS calibrat a TRIMP; amb RPE → sRPE " +
+      "(RPE × min) calibrat a TRIMP; si no, minuts × TRIMP/min mitjà d'eixe esport. Les sessions estimades es marquen.");
 
     // Càrrega
     const u = e.serie.length ? e.serie[e.serie.length - 1] : null;
     if (u) {
+      const fi = Model.fiabilitatCtl(e.serie);
       L.push('', '# Càrrega hui');
-      L.push('CTL (forma, 42 d) ' + r0(u.ctl0) + '; ATL (fatiga, 7 d) ' + r0(u.atl0) + '; TSB (forma-fatiga) ' + r0(u.tsb) +
-        ' (' + (T.inici.estatsTsb[Model.estatTsb(u.tsb)] || '—') + '); ràtio aguda:crònica (EWMA 7/28) ' +
-        (u.acwr === null ? '—' : r1(u.acwr)) + ' (avís si > ' + (p.acwr_aviso || 1.5) + ').');
+      L.push('CTL (forma, 42 d) ' + r0(u.ctl0) + '; ATL (fatiga, 7 d) ' + r0(u.atl0) + '; TSB (forma-fatiga, inici del dia) ' + r0(u.tsb) +
+        '; ràtio aguda:crònica EWMA 7/28 ' + (u.acwr === null ? '—' : r1(u.acwr)) + " (només informativa, no s'usa per a decidir)." +
+        (fi.fiable ? '' : ' Atenció: només ' + fi.dies + " dies d'historial, la CTL encara no és fiable."));
     }
 
-    // Fatiga
-    const fats = e.fatiga.filter(f => f.index !== null);
-    const fu = fats[fats.length - 1];
-    if (fu) {
-      L.push('', "# Índex integral de fatiga (z-scores respecte a la base personal; positiu = més fatiga)");
-      L.push('Últim dia amb índex: ' + fu.dia + ': ' + r1(fu.index) + ' (' + (T.inici.estatsFatiga[fu.estat] || fu.estat) + ').');
-      fu.factors.forEach(f => {
-        L.push('- ' + (T.inici.factors[f.clau] || f.clau) + ': ' + (f.disponible
-          ? 'valor ' + r1(f.valor) + ', base ' + r1(f.base) + ', z ' + r1(f.z)
-          : 'sense dades'));
-      });
-      L.push('Índex dels últims 14 dies: ' + fats.filter(f => f.dia > Model.sumarDies(hui, -14))
-        .map(f => f.dia.slice(5) + ' ' + r1(f.index)).join(', ') + '.');
-    } else {
-      L.push('', '# Índex de fatiga: no es pot calcular (falten VFC i FC en repòs).');
-    }
+    // Estat de preparació
+    const pr = e.prep, M = pr.marcadors;
+    L.push('', "# Estat de preparació de hui (cada marcador contra la base personal; canvi significatiu = 0,5 DE; TSB = 1,2 DE)");
+    L.push('Estat: ' + (T.inici.prep.estats[pr.estat] || pr.estat) + (pr.senyals.length ? '. Senyals: ' + VistaCalendari.textSenyals(pr) : '. Cap senyal') + '.');
+    const marc = (nom, m, u) => '- ' + nom + ': ' + (m.disponible
+      ? 'valor ' + r1(m.valor) + u + ', base ' + r1(m.base) + u + ', canvi que compta ' + r1(m.swc) + (nom === 'VFC' ? ' %' : u) +
+        (m.pitjor ? ' → PITJOR que el normal' : m.millor ? ' → millor que el normal' : ' → normal')
+      : 'dades insuficients');
+    L.push(marc('FC repòs (7 d)', M.fcRepos, ' ppm'), marc('VFC', M.vfc, ' ms'), marc('Son (3 nits)', M.son, ' h'), marc('TSB', M.tsb, ''));
+    if (pr.vfcSola) L.push('La VFC està baixa però cap altre senyal ho confirma (no compta sola: és SDNN de lectures esporàdiques).');
+    const H = pr.hooper;
+    L.push('- Qüestionari Hooper de hui (1-7, més alt = pitjor): ' + (H ? 'son ' + H.items.son + ', estrès ' + H.items.estres + ', fatiga ' +
+      H.items.fatiga + ', dolor ' + H.items.dolor + ' = ' + H.valor + '/28' + (H.base !== null ? ' (base ' + r1(H.base) + ')' : ' (encara sense base)') +
+      (H.pitjor ? ' → PITJOR' : '') : 'no respost'));
+    const hist = [];
+    for (let k = 13; k >= 0; k--) { const dia = Model.sumarDies(hui, -k); hist.push(dia.slice(5) + ' ' + Model.preparacio(e.oPrep, dia).estat); }
+    L.push('Estat dels últims 14 dies: ' + hist.join(', ') + '.');
 
     // Diari
     L.push('', '# Dades diàries (últims 14 dies): dia | son h (profund/REM) | FC repòs | VFC ms | passos fora entrenaments');
@@ -64,11 +70,11 @@ var Context = (function () {
 
     // Entrenaments
     const desde = Model.sumarDies(hui, -28);
-    L.push('', "# Entrenaments dels últims 28 dies: data hora | esport | min | km | ritme | FC mitjana/màx | TRIMP");
+    L.push('', "# Entrenaments dels últims 28 dies: data hora | esport | min | km | ritme | FC mitjana/màx | càrrega (TRIMP) | RPE");
     d.entrenos.filter(x => x.dia >= desde).forEach(x => {
       L.push(x.dia + ' ' + x.hora + ' | ' + nomEsport(x.tipus) + ' | ' + r0(x.durada) + ' | ' + r1(x.dist) + ' | ' +
         (x.tipus === 'Running' ? ritme(x.ritme) : '—') + ' | ' + r0(x.fcMitja) + '/' + r0(x.fcMax) + ' | ' +
-        r0(x.trimp) + (x.estimat ? ' (estimat)' : ''));
+        r0(x.trimp) + (x.estimat ? ' (estimat: ' + x.metode + ')' : '') + (x.rpe !== null && x.rpe !== undefined ? ' | RPE ' + x.rpe : ''));
     });
 
     // Setmanes
@@ -111,14 +117,12 @@ var Context = (function () {
     plans.forEach(x => L.push('- ' + x.dia + ' ' + nomEsport(x.esport) + ': ' + [x.tipus, x.durada ? r0(x.durada) + ' min' : '',
       x.dist ? r1(x.dist) + ' km' : '', x.intensitat, x.notes].filter(Boolean).join(', ')));
     const sg = Model.suggeriments({ hui, entrenos: d.entrenos, carreres: d.carreres, planificats: d.planificats,
-      fatiga: e.fatiga, serie: e.serie, params: p, diari: d.diari }, 14);
-    L.push('', "# Suggeriments de l'app (14 dies; regles: hàbits, posada a punt, fatiga)");
+      serie: e.serie, P, prep: e.prep }, 14);
+    L.push('', "# Suggeriments de l'app (14 dies; regles: hàbits, posada a punt, estat de preparació, distribució polaritzada)");
     sg.llista.forEach(s => {
       L.push('- ' + s.dia + ' (' + diaSetmana(s.dia) + '): ' + T.calendari.sugg[s.clau].t + (s.durada ? ' ' + s.durada + ' min' : '') +
-        ' [' + s.motius.map(m => m.clau).join(', ') + ']');
+        '. Per què: ' + s.motius.map(VistaCalendari.textMotiu).join(' '));
     });
-    L.push('Alarmes de recuperació de hui (TSB < −20; VFC < mitjana 28 d − 1 DE; FC repòs > mitjana 28 d + 5): ' +
-      (sg.alertes.length ? sg.alertes.map(a => a.clau.replace('alerta', '') + ' ' + r0(a.v) + (a.b !== undefined ? ' (llindar/base ' + r0(a.b) + ')' : '')).join('; ') : 'cap') + '.');
     const dsc = ['dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte', 'diumenge'];
     L.push("Dies habituals de córrer (8 setmanes): " + sg.perfil.diesCorrer.map(i => dsc[i]).join(', ') + '.');
     const altres = Object.keys(sg.perfil.altres).map(i => dsc[i] + ': ' + sg.perfil.altres[i].map(nomEsport).join(', '));

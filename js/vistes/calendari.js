@@ -11,7 +11,7 @@ var VistaCalendari = (function () {
   function indexar(e) {
     suggs = Model.suggeriments({
       hui: e.hui, entrenos: e.dades.entrenos, carreres: e.dades.carreres, planificats: e.dades.planificats,
-      fatiga: e.fatiga, serie: e.serie, params: e.dades.params, diari: e.dades.diari,
+      serie: e.serie, P: e.P, prep: e.prep,
     }, 14);
     const idx = {};
     const de = (dia) => (idx[dia] = idx[dia] || { fets: [], plans: [], suggs: [], carreres: [] });
@@ -155,18 +155,57 @@ var VistaCalendari = (function () {
     </button>`;
   }
 
-  function textSuggeriment(s) {
+  // Valors de les zones de FC (personals, de Model.parametres) per a omplir els textos
+  function varsZones(P) {
+    const z = P.zones;
+    return { z3: z[2].min, z3max: z[2].max, z4: z[3].min, z4max: z[3].max, tempo: Math.round((z[2].min + z[2].max) / 2) };
+  }
+  function textSuggeriment(s, P) {
     const t = TC.sugg[s.clau];
     const r = s.carrera ? Model.ritmeNecessari(s.carrera) : null;
-    return { titol: t.t, detall: F.t(t.d, { r: r ? F.ritme(r) : TC.ritmeCursaGeneric }) };
+    const plantilla = s.clau === 'ritmeCursa' && s.durada > 0 && s.durada < 35 ? t.curt : t.d;
+    return { titol: t.t, detall: F.t(plantilla, Object.assign({ r: r ? F.ritme(r) : TC.ritmeCursaGeneric }, varsZones(P))) };
+  }
+
+  // «a, b i c»
+  function llistaI(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + TC.senyals.i + a[a.length - 1]; }
+  // Els senyals que han fet baixar l'estat de preparació, amb els valors i la teua base
+  function textSenyals(prep) {
+    const S = TC.senyals, M = prep.marcadors, H = prep.hooper;
+    return llistaI(prep.senyals.map(k => {
+      if (k === 'hooper') {
+        return H.llindar !== null && H.valor > H.llindar
+          ? F.t(S.hooper, { v: H.valor, b: F.num(H.base, 1) })
+          : F.t(S.hooperItems, { items: H.itemsAlts.map(i => T.benestar.curts[i] + ' ' + H.items[i] + '/7').join(', ') });
+      }
+      if (k === 'fcRepos') return F.t(S.fcRepos, { dif: F.signe(M.fcRepos.dif, 0) });
+      if (k === 'vfc') return F.t(S.vfc, { dif: F.num(-M.vfc.dif, 0) });
+      if (k === 'son') return F.t(S.son, { v: F.hores(M.son.valor), b: F.hores(M.son.base) });
+      if (k === 'tsb') return F.t(S.tsb, { v: F.signe(M.tsb.valor, 0), b: F.signe(M.tsb.base, 0) });
+      return k;
+    }));
   }
   function textMotiu(m) {
-    const v = m.v === undefined ? '' : m.clau === 'alertaTsb' ? F.signe(m.v, 0) : F.num(m.v);
-    return F.t(TC.motius[m.clau], { nom: m.carrera ? m.carrera.nom : '', n: m.n || '', v, b: m.b === undefined ? '' : F.num(m.b) });
+    const M = TC.motius, nom = m.carrera ? m.carrera.nom : '';
+    const falten = m.n > 0 ? F.plural(TC.falten, m.n) : '';
+    switch (m.clau) {
+      case 'taper': {
+        if (m.red === null || m.red === undefined) return F.t(M.taperSenseRef, { nom, falten });
+        let t = F.t(M.taper, { nom, falten, dies: m.dies, volum: F.num(m.volum), red: F.num(100 * m.red), ref: F.num(m.ref) });
+        if (m.tsb !== null && m.tsb !== undefined) {
+          t += F.t(M.taperTsb, { tsb: F.signe(m.tsb, 0) });
+          if (m.tsb <= 0 && m.tsbSenseAltres !== null && m.tsbSenseAltres - m.tsb >= 3) t += F.t(M.taperAltres, { tsb2: F.signe(m.tsbSenseAltres, 0) });
+        }
+        return t;
+      }
+      case 'taperDescans': return F.t(M.taperDescans, { nom, falten, red: F.num(100 * (m.red || 0)) });
+      case 'estatBaix': case 'estatModerat': return F.t(M[m.clau], { senyals: textSenyals(m.prep) });
+      default: return F.t(M[m.clau] || '', { nom, n: m.n === undefined ? '' : m.n });
+    }
   }
 
   function itemSuggeriment(s) {
-    const t = textSuggeriment(s);
+    const t = textSuggeriment(s, estat.P);
     const det = [s.durada ? F.durada(s.durada) : '', s.intensitat ? TC.intensitats[s.intensitat] : ''].filter(Boolean).join(' · ');
     const i = suggs.llista.indexOf(s);
     return `<div class="entreno item-sugg">
@@ -204,12 +243,12 @@ var VistaCalendari = (function () {
     cont.querySelectorAll('[data-planificar]').forEach(b => b.addEventListener('click', () => obrir(null, b.dataset.planificar)));
     cont.querySelectorAll('[data-planificat]').forEach(b => b.addEventListener('click', () =>
       obrir(estat.dades.planificats.find(p => p.id === b.dataset.planificat) || null)));
-    cont.querySelectorAll('[data-acceptar]').forEach(b => b.addEventListener('click', () => acceptar(suggs.llista[Number(b.dataset.acceptar)], b)));
+    cont.querySelectorAll('[data-acceptar]').forEach(b => b.addEventListener('click', () => acceptar(suggs.llista[Number(b.dataset.acceptar)], b, estat.P)));
   }
 
-  async function acceptar(s, boto) {
+  async function acceptar(s, boto, P) {
     if (!s) return;
-    const t = textSuggeriment(s);
+    const t = textSuggeriment(s, P || estat.P);
     boto.disabled = true; boto.textContent = T.app.desant;
     try {
       const r = await Api.cridar('desar_planificat', { planificat: {
@@ -253,7 +292,7 @@ var VistaCalendari = (function () {
         <div class="segmentat">
           ${Object.keys(TC.intensitats).map(k => `<label><input type="radio" name="intens" value="${k}"${k === intens ? ' checked' : ''}><span>${F.esc(TC.intensitats[k])}</span></label>`).join('')}
         </div>
-        <p class="ajuda">${F.esc(TC.ajudaIntensitat)}</p>
+        <p class="ajuda">${F.esc(F.t(TC.ajudaIntensitat, varsZones(estat.P)))}</p>
       </fieldset>
       <label for="p-notes">${F.esc(C.notes)}</label>
       <textarea id="p-notes" name="notes" class="normal" rows="3" maxlength="500" placeholder="${F.esc(P.notes)}">${v(p && p.notes)}</textarea>`;
@@ -311,5 +350,5 @@ var VistaCalendari = (function () {
   }
 
   // També els fa servir la targeta «Entrenament de hui» d'Inici
-  return { render, textSuggeriment, textMotiu, acceptar };
+  return { render, textSuggeriment, textMotiu, textSenyals, acceptar };
 })();

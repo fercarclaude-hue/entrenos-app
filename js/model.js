@@ -82,7 +82,19 @@ var Model = (function () {
       }))
       .sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0));
 
-    return { entrenos, diari, carreres, planificats, params: raw.params || {}, sync: raw.sync || {}, generat: raw.generat || null };
+    // RPE de cada entrenament i qüestionari de benestar (Hooper): poden faltar en dades antigues
+    const rpe = {};
+    objectes(raw.rpe).forEach(x => { if (x.id_entreno && num(x.rpe) !== null) rpe[String(x.id_entreno)] = { rpe: num(x.rpe) }; });
+    const benestar = {};
+    objectes(raw.benestar).forEach(x => {
+      if (!x.fecha) return;
+      const b = { son: num(x.son), estres: num(x.estres), fatiga: num(x.fatiga), dolor: num(x.dolor) };
+      if ([b.son, b.estres, b.fatiga, b.dolor].some(v => !(v >= 1 && v <= 7))) return;
+      b.total = b.son + b.estres + b.fatiga + b.dolor;
+      benestar[String(x.fecha).slice(0, 10)] = b;
+    });
+
+    return { entrenos, diari, carreres, planificats, rpe, benestar, params: raw.params || {}, sync: raw.sync || {}, generat: raw.generat || null };
   }
 
   // ---------- càrrega: Banister (CTL/ATL/TSB) + ràtio aguda:crònica EWMA ----------
@@ -110,6 +122,12 @@ var Model = (function () {
       out.push({ dia, trimp: t, ctl0, atl0, tsb: ctl0 - atl0, ctl, atl, acwr: i >= 27 && ec > 0 ? ea / ec : null });
     }
     return out;
+  }
+
+  // La CTL (42 dies) necessita unes 6 setmanes d'historial per a ser fiable
+  function fiabilitatCtl(serie) {
+    const dies = serie.length;
+    return { dies, fiable: dies >= 42 };
   }
 
   function estatTsb(tsb) {
@@ -157,76 +175,240 @@ var Model = (function () {
     return llista;
   }
 
-  // ---------- índex integral de fatiga ----------
-  // Cada factor es compara amb la línia base PRÒPIA: z = (valor recent − mitjana base) / desviació base,
-  // amb el signe girat perquè positiu = més fatiga, i retallat a ±3. L'índex del dia és la mitjana
-  // ponderada dels factors amb dades. Pesos: decisió raonada segons l'evidència (VFC i càrrega, la més
-  // sòlida; passos, respiració i temperatura, la més feble), no un model validat: per això es mostra cada factor.
-  //   finestra: dies del valor recent (acaba el dia D menys 'desfas'); base: dies de la línia base just abans;
-  //   minSd: desviació mínima perquè un període molt estable no exagere les diferències.
-  const FACTORS_FATIGA = [
-    { clau: 'vfc', pes: 0.30, sentit: -1, finestra: 7, base: 28, ln: true, minSd: 0.05, camp: x => x.vfc },
-    { clau: 'carrega', pes: 0.25, sentit: +1, finestra: 1, base: 42, minSd: 5 },
-    { clau: 'fcRepos', pes: 0.20, sentit: +1, finestra: 7, base: 28, minSd: 1, camp: x => x.fcRepos },
-    { clau: 'son', pes: 0.15, sentit: -1, finestra: 3, base: 28, minSd: 0.25, camp: x => x.son },
-    { clau: 'sonReparador', pes: 0.05, sentit: -1, finestra: 3, base: 28, minSd: 0.15,
-      camp: x => (x.sonProfund !== null || x.sonRem !== null ? (x.sonProfund || 0) + (x.sonRem || 0) : null) },
-    // els passos de hui encara no estan complets: compten els 3 dies anteriors
-    { clau: 'passos', pes: 0.05, sentit: +1, finestra: 3, base: 28, desfas: 1, minSd: 1000, camp: x => x.passosFora },
-    { clau: 'freqResp', pes: 0.025, sentit: +1, finestra: 1, base: 28, minSd: 0.3, camp: x => x.freqResp },
-    { clau: 'tempCanell', pes: 0.025, sentit: +1, finestra: 1, base: 28, minSd: 0.15, camp: x => x.tempCanell },
-  ];
-  const ESSENCIALS = ['vfc', 'fcRepos']; // sense cap d'estos dos no es calcula l'índex
-
-  function estatFatiga(index) {
-    if (index === null || index === undefined) return null;
-    if (index < -0.5) return 'recuperat';
-    if (index <= 0.5) return 'normal';
-    if (index <= 1) return 'moderada';
-    return 'alta';
+  // ---------- paràmetres personals i zones (MODELOS.md §1) ----------
+  // Tots es poden canviar des de l'app (es guarden a la pestanya config). Si un valor no està mesurat, es diu:
+  //   fc_max, fc_reposo_ref (ppm) · lthr: FC al llindar de lactat (0 = no mesurada)
+  //   ritme_llindar_s: s/km al llindar (0 = s'estima amb Riegel) · metode_zones: 'karvonen' | 'lthr'
+  function parametres(params, carreres, entrenos) {
+    const p = params || {};
+    const P = {
+      fcMax: num(p.fc_max) || 203, fcRepos: num(p.fc_reposo_ref) || 48,
+      lthr: num(p.lthr) > 0 ? num(p.lthr) : null,
+      ctlDies: num(p.ctl_dias) || 42, atlDies: num(p.atl_dias) || 7,
+      ritmeLlindar: null, fontRitme: null,
+    };
+    P.metodeZones = String(p.metode_zones || '') === 'lthr' && P.lthr ? 'lthr' : 'karvonen';
+    if (num(p.ritme_llindar_s) > 0) { P.ritmeLlindar = num(p.ritme_llindar_s) / 60; P.fontRitme = { tipus: 'config' }; }
+    else {
+      const est = ritmeLlindarRiegel(carreres || [], entrenos || []);
+      if (est) { P.ritmeLlindar = est.ritme; P.fontRitme = Object.assign({ tipus: 'riegel' }, est); }
+    }
+    P.zones = zonesFc(P);
+    return P;
   }
 
-  // serie: la de serieCarrega (per a la càrrega: ATL a l'inici del dia). Torna un element per dia.
-  function fatiga(diari, serie, fins, nDies) {
-    const atl = {};
-    serie.forEach(s => { atl[s.dia] = s.atl0; });
-    const llegir = (f, dia) => {
-      if (f.clau === 'carrega') return atl[dia] === undefined ? null : atl[dia];
-      const x = diari[dia];
-      const v = x ? f.camp(x) : null;
-      return v === null || v === undefined || !(v > 0) ? null : (f.ln ? Math.log(v) : v);
-    };
-    const valors = (f, ini, fi) => {
-      const a = [];
-      for (let d = ini; d <= fi; d = sumarDies(d, 1)) { const v = llegir(f, d); if (v !== null) a.push(v); }
-      return a;
-    };
-    const out = [];
-    for (let k = nDies - 1; k >= 0; k--) {
-      const dia = sumarDies(fins, -k);
-      const factors = FACTORS_FATIGA.map(f => {
-        const fi = sumarDies(dia, -(f.desfas || 0));
-        const ini = sumarDies(fi, -(f.finestra - 1));
-        const actuals = valors(f, ini, fi);
-        const bases = valors(f, sumarDies(ini, -f.base), sumarDies(ini, -1));
-        const r = { clau: f.clau, pes: f.pes, valor: null, base: null, z: null, disponible: false };
-        if (actuals.length < Math.max(1, Math.ceil(f.finestra / 2)) || bases.length < Math.min(10, f.base)) return r;
-        const v = mitjana(actuals), m = mitjana(bases);
-        const sd = Math.max(desviacio(bases), f.clau === 'carrega' ? Math.max(f.minSd, 0.1 * m) : f.minSd);
-        r.valor = f.ln ? Math.exp(v) : v;
-        r.base = f.ln ? Math.exp(m) : m;
-        r.z = Math.max(-3, Math.min(3, f.sentit * (v - m) / sd));
-        r.disponible = true;
-        return r;
-      });
-      const disp = factors.filter(f => f.disponible);
-      const pesTotal = disp.reduce((s, f) => s + f.pes, 0);
-      const valid = disp.some(f => ESSENCIALS.indexOf(f.clau) >= 0) && pesTotal >= 0.4;
-      const index = valid ? disp.reduce((s, f) => s + f.pes * f.z, 0) / pesTotal : null;
-      factors.forEach(f => { f.contribucio = valid && f.disponible ? f.pes * f.z / pesTotal : null; });
-      out.push({ dia, index, estat: estatFatiga(index), cobertura: pesTotal, factors });
+  // Ritme de llindar estimat amb Riegel (1981): T2 = T1 · (D2/D1)^1,06, portant la millor carrera registrada
+  // a 60 min (el ritme «funcional» de llindar és el que aguantes ~1 h). Torna { ritme (min/km), seg, dist, nom }.
+  function ritmeLlindarRiegel(carreres, entrenos) {
+    const cands = [];
+    carreres.forEach(c => {
+      if (!(c.dist >= 5)) return;
+      const marca = tempsObjectiu(c.marca, c.dist);
+      if (marca) cands.push({ seg: marca, dist: c.dist, nom: c.nom });
+      const fet = resultatCarrera(c, entrenos);
+      if (fet && fet.durada > 0) cands.push({ seg: fet.durada * 60, dist: fet.dist, nom: c.nom });
+    });
+    if (!cands.length) return null;
+    const pred = cands.map(x => Object.assign({ ritme: 60 / (x.dist * Math.pow(3600 / x.seg, 1 / 1.06)) }, x));
+    pred.sort((a, b) => a.ritme - b.ritme);
+    return pred[0];
+  }
+
+  // Zones de FC (5). Karvonen (1957): repòs + % · (màx − repòs), trams del 10 % de la FC de reserva (50…100 %).
+  // LTHR: zones de Friel per a córrer (< 85, 85-89, 90-94, 95-99, ≥ 100 % de l'LTHR).
+  function zonesFc(P) {
+    const lims = P.metodeZones === 'lthr'
+      ? [null, 0.85, 0.90, 0.95, 1.00].map(x => (x === null ? null : x * P.lthr))
+      : [0.5, 0.6, 0.7, 0.8, 0.9].map(x => P.fcRepos + x * (P.fcMax - P.fcRepos));
+    return lims.map((min, i) => ({ z: i + 1, min: min === null ? null : Math.round(min),
+      max: i < 4 ? Math.round(lims[i + 1]) - 1 : P.fcMax }));
+  }
+  // Model de 3 zones de Seiler: Z1-Z2 = suau, Z3 = moderada, Z4-Z5 = alta (aproximació per FC mitjana de la sessió)
+  function intensitatFc(fc, P) {
+    if (!(fc > 0)) return null;
+    if (fc >= P.zones[3].min) return 'alta';
+    if (fc >= P.zones[2].min) return 'moderada';
+    return 'suau';
+  }
+  // RPE (CR-10 de Foster) → 3 zones (Seiler i Kjerland 2006; Sylta i col. 2014): ≤ 4 suau, 5-6 moderada, ≥ 7 alta
+  function intensitatRpe(rpe) {
+    if (rpe === null || rpe === undefined) return null;
+    return rpe >= 7 ? 'alta' : rpe >= 5 ? 'moderada' : 'suau';
+  }
+
+  // ---------- càrrega de cada sessió (MODELOS.md §2) ----------
+  // Unitat comuna: TRIMP de Banister. Ordre: FC fiable → rTSS (córrer sense FC) → sRPE de Foster → estimació.
+  // rTSS i sRPE es passen a TRIMP amb una calibració PERSONAL (sessions que tenen les dues mesures).
+  const ESPORTS_EQUIP = ['Basketball', 'Soccer', 'Handball', 'Volleyball', 'Rugby', 'AustralianFootball', 'AmericanFootball'];
+  const FC_POC_FIABLE = ['Swimming']; // sensor òptic a l'aigua; i la FC és més baixa per al mateix esforç
+  const MIN_CAL = { tipus: 3, ritme: 10, rpe: 6 };
+  const SEMBLANTS = { Hiking: 'Walking', Walking: 'Hiking' };
+  function mediana(a) {
+    if (!a.length) return null;
+    const v = a.slice().sort((x, y) => x - y), m = Math.floor(v.length / 2);
+    return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+  }
+
+  // Banister (1991), home: min · HRr · 0,64 · e^(1,92·HRr), HRr = (FC mitjana − FC repòs) / (FC màx − FC repòs) ∈ [0, 1]
+  function trimpBanister(min, fc, P) {
+    if (!(min > 0) || !(fc > 0)) return null;
+    const hrr = Math.max(0, Math.min(1, (fc - P.fcRepos) / (P.fcMax - P.fcRepos)));
+    return min * hrr * 0.64 * Math.exp(1.92 * hrr);
+  }
+  // rTSS: hores · IF² · 100, IF = velocitat / velocitat de llindar = ritme de llindar / ritme (sense correcció de pendent)
+  function rtss(min, ritme, P) {
+    if (!(min > 0) || !(ritme > 0) || !P.ritmeLlindar) return null;
+    const IF = P.ritmeLlindar / ritme;
+    return (min / 60) * IF * IF * 100;
+  }
+
+  function calibrar(entrenos, rpe, P, hui) {
+    const perTipus = {}, rRitme = [], rRpe = [], general = [];
+    entrenos.forEach(e => {
+      if (e.dia > hui || FC_POC_FIABLE.indexOf(e.tipus) >= 0) return;
+      const t = trimpBanister(e.durada, e.fcMitja, P);
+      if (t === null) return;
+      (perTipus[e.tipus] = perTipus[e.tipus] || []).push(t / e.durada);
+      if (e.dia >= sumarDies(hui, -365)) {
+        general.push(t / e.durada);
+        const r = e.tipus === 'Running' ? rtss(e.durada, e.ritme, P) : null;
+        if (r > 0) rRitme.push(t / r);
+      }
+      const x = rpe[e.id];
+      if (x && x.rpe > 0 && e.dia >= sumarDies(hui, -180)) rRpe.push(t / (x.rpe * e.durada));
+    });
+    const cal = { perTipus: {}, kRitme: null, kRpe: null, general: null, nRpe: rRpe.length, minRpe: MIN_CAL.rpe };
+    Object.keys(perTipus).forEach(k => {
+      if (perTipus[k].length >= MIN_CAL.tipus) cal.perTipus[k] = { valor: mediana(perTipus[k]), n: perTipus[k].length };
+    });
+    if (rRitme.length >= MIN_CAL.ritme) cal.kRitme = { valor: mediana(rRitme), n: rRitme.length };
+    if (rRpe.length >= MIN_CAL.rpe) cal.kRpe = { valor: mediana(rRpe), n: rRpe.length };
+    if (general.length >= MIN_CAL.tipus) cal.general = { valor: mediana(general), n: general.length };
+    cal.equip = cal.perTipus.Basketball || null;
+    return cal;
+  }
+
+  // Afig a cada entrenament: carrega (TRIMP), metode, estimat, rpe, srpe, intensitat. e.trimp passa a ser la càrrega nova
+  // (la del servidor queda a e.trimpServidor). rpe: { idEntreno: { rpe } }
+  function carregues(entrenos, rpe, P, hui) {
+    const cal = calibrar(entrenos, rpe || {}, P, hui);
+    entrenos.forEach(e => {
+      const x = (rpe || {})[e.id];
+      e.rpe = x && x.rpe !== null && x.rpe !== undefined ? x.rpe : null;
+      e.srpe = e.rpe !== null && e.durada > 0 ? e.rpe * e.durada : null;
+      if (e.trimpServidor === undefined) e.trimpServidor = e.trimp;
+      const aigua = FC_POC_FIABLE.indexOf(e.tipus) >= 0;
+      const tFc = trimpBanister(e.durada, e.fcMitja, P);
+      const tR = e.tipus === 'Running' && tFc === null ? rtss(e.durada, e.ritme, P) : null;
+      let c = null, m = null, font = null;
+      if (tFc !== null && !(aigua && e.srpe !== null && cal.kRpe)) { c = tFc; m = 'fc'; }
+      else if (tR !== null && cal.kRitme) { c = tR * cal.kRitme.valor; m = 'ritme'; font = cal.kRitme; }
+      else if (e.srpe !== null && cal.kRpe) { c = e.srpe * cal.kRpe.valor; m = 'rpe'; font = cal.kRpe; }
+      else if (e.durada > 0) {
+        const f = cal.perTipus[e.tipus] || cal.perTipus[SEMBLANTS[e.tipus]] || (ESPORTS_EQUIP.indexOf(e.tipus) >= 0 ? cal.equip : null) || cal.general;
+        if (f) {
+          c = f.valor * e.durada; font = f;
+          m = cal.perTipus[e.tipus] === f ? 'tipus' : cal.perTipus[SEMBLANTS[e.tipus]] === f ? 'semblant' : f === cal.equip ? 'equip' : 'general';
+        }
+      }
+      e.carrega = c === null ? null : Math.round(c * 10) / 10;
+      e.metode = m; e.fontCarrega = font;
+      e.estimat = m !== null && m !== 'fc';
+      e.fcAigua = aigua && m === 'fc';
+      e.trimp = e.carrega;
+      e.intensitat = intensitatRpe(e.rpe) || (aigua ? null : intensitatFc(e.fcMitja, P));
+    });
+    return cal;
+  }
+
+  // ---------- estat diari de preparació (readiness) (MODELOS.md §4) ----------
+  // Cada marcador es compara amb la TEUA línia base; canvi mínim significatiu (SWC) = 0,5 DE de la base.
+  //   FC en repòs i VFC: mitjana mòbil de 7 dies (≥ 4 dades) davant dels 60 dies anteriors (≥ 21 dades).
+  //   Son: mitjana de les 3 últimes nits (≥ 2) davant dels 60 dies anteriors.
+  //   TSB: el del dia davant del teu TSB dels 365 dies anteriors (≥ 90 dies).
+  //   Qüestionari Hooper (4 ítems d'1 a 7): davant dels teus 60 dies anteriors (≥ 10 respostes); un ítem ≥ 6 sempre compta.
+  // Cada valor recent ha de ser de hui o d'ahir: si no, «sense dades» (no es dona cap número vell com si fóra d'ara).
+  const SWC = 0.5;
+  // El TSB negatiu és l'efecte buscat de l'entrenament: només compta una desviació GRAN (1,2 DE, escala de Hopkins 2009)
+  const DESV_TSB = 1.2;
+  function marcadorDiari(diari, dia, camp, o) {
+    const val = (d) => { const x = diari[d]; const v = x ? x[camp] : null; return v > 0 ? (o.ln ? Math.log(v) : v) : null; };
+    const r = { disponible: false, pitjor: false, millor: false };
+    if (val(dia) === null && val(sumarDies(dia, -1)) === null) return r;
+    const recents = [];
+    for (let k = 0; k < o.finestra; k++) { const v = val(sumarDies(dia, -k)); if (v !== null) recents.push(v); }
+    const base = [];
+    for (let k = o.finestra; k < o.finestra + 60; k++) { const v = val(sumarDies(dia, -k)); if (v !== null) base.push(v); }
+    if (recents.length < o.min || base.length < 21) return r;
+    const v = mitjana(recents), m = mitjana(base), sd = desviacio(base), swc = SWC * sd;
+    Object.assign(r, {
+      disponible: true, n: recents.length, nBase: base.length,
+      valor: o.ln ? Math.exp(v) : v, base: o.ln ? Math.exp(m) : m,
+      swc: o.ln ? (Math.exp(swc) - 1) * 100 : swc, // per a la VFC, en %
+      dif: o.ln ? (Math.exp(v - m) - 1) * 100 : v - m,
+      pitjor: o.sentit > 0 ? v - m > swc : m - v > swc,
+      millor: o.sentit > 0 ? m - v > swc : v - m > swc,
+    });
+    return r;
+  }
+  function marcadorTsb(serie, idx, dia) {
+    const r = { disponible: false, pitjor: false, millor: false };
+    const i = idx[dia];
+    if (i === undefined) return r;
+    const base = serie.slice(Math.max(0, i - 365), i).map(s => s.tsb);
+    if (base.length < 90) return r;
+    const m = mitjana(base), sd = desviacio(base), v = serie[i].tsb;
+    return { disponible: true, valor: v, base: m, swc: DESV_TSB * sd, dif: v - m, ctl: serie[i].ctl0, atl: serie[i].atl0,
+      pitjor: m - v > DESV_TSB * sd, millor: v - m > DESV_TSB * sd };
+  }
+  function marcadorHooper(benestar, dia) {
+    const x = benestar[dia];
+    if (!x || !(x.total > 0)) return null;
+    const base = [];
+    for (let k = 1; k <= 60; k++) { const b = benestar[sumarDies(dia, -k)]; if (b && b.total > 0) base.push(b.total); }
+    const r = { valor: x.total, items: x, base: null, llindar: null, nBase: base.length,
+      itemsAlts: ['son', 'estres', 'fatiga', 'dolor'].filter(k => x[k] >= 6) };
+    if (base.length >= 10) {
+      r.base = mitjana(base);
+      r.llindar = r.base + Math.max(SWC * desviacio(base), 1); // 1 punt: la resolució de l'escala
     }
-    return out;
+    r.pitjor = r.itemsAlts.length > 0 || (r.llindar !== null && x.total > r.llindar);
+    return r;
+  }
+
+  // o: { diari, benestar, serie } · Torna { estat: 'bo'|'moderat'|'baix'|'insuficient', marcadors, hooper, senyals, … }
+  // Regles (els indicadors subjectius pesen més, Saw i col. 2016; la VFC mai decideix sola):
+  //   S = senyals objectius (FC repòs, son, TSB) + VFC si va acompanyada d'un altre senyal o del qüestionari
+  //   baix: qüestionari pitjor i S ≥ 1, o S ≥ 2 · moderat: qüestionari pitjor, o S = 1 · bo: cap
+  //   insuficient: sense qüestionari i menys de 2 marcadors objectius amb dades
+  function preparacio(o, dia) {
+    const idx = o.idx || (o.idx = Object.fromEntries((o.serie || []).map((s, i) => [s.dia, i])));
+    const M = {
+      fcRepos: marcadorDiari(o.diari, dia, 'fcRepos', { finestra: 7, min: 4, sentit: +1 }),
+      vfc: marcadorDiari(o.diari, dia, 'vfc', { finestra: 7, min: 4, sentit: -1, ln: true }),
+      son: marcadorDiari(o.diari, dia, 'son', { finestra: 3, min: 2, sentit: -1 }),
+      tsb: marcadorTsb(o.serie || [], idx, dia),
+    };
+    const H = marcadorHooper(o.benestar || {}, dia);
+    const objectius = ['fcRepos', 'son', 'tsb'];
+    const pitjors = objectius.filter(k => M[k].pitjor);
+    const hP = !!(H && H.pitjor);
+    const vfcCompta = M.vfc.pitjor && (hP || pitjors.length >= 1);
+    const senyals = pitjors.concat(vfcCompta ? ['vfc'] : []);
+    const S = senyals.length;
+    const disponibles = objectius.filter(k => M[k].disponible).length;
+    let estat;
+    if (!H && disponibles < 2) estat = 'insuficient';
+    else if ((hP && S >= 1) || S >= 2) estat = 'baix';
+    else if (hP || S === 1) estat = 'moderat';
+    else estat = 'bo';
+    // Informatiu (no decideix): temperatura del canell i respiració molt fora del normal (≥ 2 DE)
+    const avisMalaltia = ['tempCanell', 'freqResp'].some(c => {
+      const x = marcadorDiari(o.diari, dia, c, { finestra: 1, min: 1, sentit: +1 });
+      return x.disponible && x.dif > 2 * (x.swc / SWC);
+    });
+    return { dia, estat, marcadors: M, hooper: H, senyals: hP ? ['hooper'].concat(senyals) : senyals,
+      vfcSola: M.vfc.pitjor && !vfcCompta, disponibles, ambQuestionari: !!H, avisMalaltia };
   }
 
   // ---------- repartiment de la càrrega per tipus d'esport ----------
@@ -280,7 +462,7 @@ var Model = (function () {
     return fets.length ? fets.reduce((a, b) => (b.dist > a.dist ? b : a)) : null;
   }
 
-  // ---------- calendari: hàbits i suggeriments ----------
+  // ---------- calendari: hàbits, posada a punt i suggeriments (MODELOS.md §5 i §6) ----------
   const diaSetmana = (dia) => (d(dia).getUTCDay() + 6) % 7; // 0 = dilluns … 6 = diumenge
   const arrodonir5 = (x) => Math.round(x / 5) * 5;
   const entre = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -312,13 +494,13 @@ var Model = (function () {
     });
 
     const durades = correr.filter(e => e.dia >= sumarDies(hui, -28) && e.durada > 0).map(e => e.durada).sort((a, b) => a - b);
-    const mediana = durades.length ? durades[Math.floor(durades.length / 2)] : 40;
+    const med = durades.length ? durades[Math.floor(durades.length / 2)] : 40;
     const maxima = durades.length ? durades[durades.length - 1] : 60;
 
     // Dia de la tirada llarga: el de cap de setmana (o l'últim dia de córrer). Dia de qualitat: un altre dia
     // de córrer, millor si no és al costat de la tirada ni coincideix amb bàsquet o futbol.
     const llarga = capDeSetmana.length ? capDeSetmana[0] : diesCorrer[diesCorrer.length - 1];
-    const intens = (i) => (altres[i] || []).some(t => t === 'Basketball' || t === 'Soccer');
+    const intens = (i) => (altres[i] || []).some(t => ESPORTS_EQUIP.indexOf(t) >= 0);
     const lluny = (i) => Math.abs(i - llarga) > 1 && Math.abs(i - llarga) < 6;
     const candidats = diesCorrer.filter(i => i !== llarga);
     const qualitat = candidats.filter(i => lluny(i) && !intens(i))[0] ??
@@ -326,68 +508,201 @@ var Model = (function () {
 
     return {
       diesCorrer, altres, perDia, llarga, qualitat, sessions8: correr.length,
-      durSuau: entre(arrodonir5(mediana), 30, 60), durLlarga: entre(arrodonir5(maxima * 1.05), 50, 120),
+      durSuau: entre(arrodonir5(med), 30, 60), durLlarga: entre(arrodonir5(maxima * 1.05), 50, 120),
     };
   }
 
-  // Alarmes de recuperació de hui (regles del disseny original, independents de l'índex de fatiga):
-  //   TSB < −20 · VFC més recent < mitjana 28 d − 1 DE · FC en repòs més recent > mitjana 28 d + 5 ppm.
-  // "Més recent" = el valor de hui o, si encara no n'hi ha, el d'ahir. La base són els 28 dies d'abans d'eixe valor.
-  function alertes(o) {
-    const out = [], hui = o.hui, diari = o.diari || {};
-    const u = o.serie && o.serie.length ? o.serie[o.serie.length - 1] : null;
-    if (u && u.dia === hui && u.tsb < -20) out.push({ clau: 'alertaTsb', v: u.tsb });
-    const recent = (camp) => {
-      const dia = [hui, sumarDies(hui, -1)].find(x => diari[x] && diari[x][camp] > 0);
-      if (!dia) return null;
-      const base = [];
-      for (let k = 1; k <= 28; k++) { const x = diari[sumarDies(dia, -k)]; if (x && x[camp] > 0) base.push(x[camp]); }
-      return base.length >= 10 ? { v: diari[dia][camp], m: mitjana(base), sd: desviacio(base), dia } : null;
-    };
-    const vfc = recent('vfc');
-    if (vfc && vfc.v < vfc.m - vfc.sd) out.push({ clau: 'alertaVfc', v: vfc.v, b: vfc.m - vfc.sd, dia: vfc.dia });
-    const fc = recent('fcRepos');
-    if (fc && fc.v > fc.m + 5) out.push({ clau: 'alertaFcRepos', v: fc.v, b: fc.m, dia: fc.dia });
+  // Sessions que compten com a exigents (sessions de llindar o d'alta intensitat, model de Seiler)
+  const EXIGENTS = ['series', 'tempo', 'ritmeCursa'];
+  const INTENSITAT_SUGG = { suau: 'suau', suauCurt: 'suau', llarga: 'suau', activacio: 'suau', tempo: 'moderada', ritmeCursa: 'moderada', series: 'alta' };
+  const esExigent = (int) => int === 'moderada' || int === 'alta';
+
+  // Durada de la posada a punt (Bosquet i col. 2007: 8-14 dies): ≥ 30 km 14 d, ≥ 15 km (mitja) 10 d, la resta 8 d
+  function diesTaper(c) { const x = c.dist; return !(x > 0) ? 10 : x >= 30 ? 14 : x >= 15 ? 10 : 8; }
+
+  // Càrrega prevista d'una sessió de córrer: minuts × el teu TRIMP/min mitjà en sessions d'eixa intensitat (90 dies);
+  // si no n'hi ha prou, Banister a la meitat de la zona (Z2 per a suau, Z4 per a exigent).
+  function trimpPerMinut(entrenos, P, hui) {
+    const desde = sumarDies(hui, -90), g = { suau: [], exigent: [] };
+    entrenos.forEach(e => {
+      if (e.tipus !== 'Running' || e.dia < desde || e.metode !== 'fc' || !(e.durada > 0) || !e.intensitat) return;
+      (e.intensitat === 'suau' ? g.suau : g.exigent).push(e.carrega / e.durada);
+    });
+    const mig = (z) => trimpBanister(1, (P.zones[z].min + P.zones[z].max) / 2, P);
+    return { suau: g.suau.length >= 3 ? mediana(g.suau) : mig(1), exigent: g.exigent.length >= 3 ? mediana(g.exigent) : mig(3) };
+  }
+
+  // Càrrega habitual dels altres esports per dia de la setmana (mediana de les últimes 8 setmanes)
+  function carregaAltres(entrenos, perfil, hui) {
+    const desde = sumarDies(hui, -56), out = {};
+    Object.keys(perfil.altres).forEach(wd => {
+      let total = 0;
+      perfil.altres[wd].forEach(t => {
+        const v = entrenos.filter(e => e.tipus === t && e.dia >= desde && e.dia < hui && diaSetmana(e.dia) === Number(wd) && e.carrega > 0).map(e => e.carrega);
+        if (v.length) total += mediana(v);
+      });
+      out[wd] = total;
+    });
     return out;
   }
 
+  // TSB a l'inici del dia `fins`, partint de CTL/ATL a l'inici de hui i de la càrrega prevista per dia
+  function projectarTsb(inici, carregaDia, hui, fins, P) {
+    const kC = 1 - Math.exp(-1 / P.ctlDies), kA = 1 - Math.exp(-1 / P.atlDies);
+    let ctl = inici.ctl, atl = inici.atl;
+    for (let dia = hui; dia < fins; dia = sumarDies(dia, 1)) {
+      const t = carregaDia[dia] || 0;
+      ctl += (t - ctl) * kC; atl += (t - atl) * kA;
+    }
+    return ctl - atl;
+  }
+
+  // Posada a punt per a una carrera A o B (Bosquet i col. 2007; Mujika i Padilla 2003):
+  //   volum de córrer del període = 50 % del de les 4 setmanes d'abans (fins al 60 % si cal per a arribar amb TSB > 0),
+  //   reducció progressiva, es mantenen tots els dies habituals de córrer (freqüència) i una sessió curta a ritme de
+  //   cursa cada ~4-5 dies (intensitat). El dia d'abans, activació.
+  function plaTaper(o, ctx, c) {
+    const n = diesTaper(c), inici = sumarDies(c.dia, -n), fi = sumarDies(c.dia, -1), hui = o.hui;
+    if (hui > fi) return null;
+    const correr = o.entrenos.filter(e => e.tipus === 'Running');
+    const refMin = correr.filter(e => e.dia >= sumarDies(inici, -28) && e.dia < inici).reduce((s, e) => s + (e.durada || 0), 0);
+    const ref = refMin / 28 * n;
+    const fetMin = correr.filter(e => e.dia >= inici && e.dia <= hui && e.dia <= fi).reduce((s, e) => s + (e.durada || 0), 0);
+    const plans = (o.planificats || []).filter(p => p.dia >= hui && p.dia <= fi);
+    const planMin = plans.filter(p => p.esport === 'Running').reduce((s, p) => s + (p.durada || 0), 0);
+    const ambPla = new Set(plans.map(p => p.dia));
+    const corregutHui = correr.some(e => e.dia === hui);
+
+    // Dies a omplir (des de hui, o demà si hui ja has corregut): els habituals de córrer i el dia d'abans
+    const dies = [];
+    for (let dia = hui; dia <= fi; dia = sumarDies(dia, 1)) {
+      if (ambPla.has(dia) || (dia === hui && corregutHui) || dia < inici) continue;
+      if (dia === fi) dies.push({ dia, clau: 'activacio', durada: 20 });
+      else if (ctx.perfil.diesCorrer.indexOf(diaSetmana(dia)) >= 0) dies.push({ dia });
+    }
+    // La tirada llarga del primer cap de setmana del taper, si queda a ≥ 7 dies de la carrera
+    const llarga = dies.find(s => !s.clau && diaSetmana(s.dia) === ctx.perfil.llarga && diesEntre(s.dia, c.dia) >= 7);
+    if (llarga) llarga.clau = 'llarga';
+    // Sessions de ritme: una entre D-9 i D-6 (si el taper és ≥ 10 dies) i una entre D-5 i D-3, mai al costat
+    // d'una altra sessió de ritme ni de la tirada
+    const finestres = n >= 10 ? [[9, 6], [5, 3]] : [[5, 3]];
+    finestres.forEach(([a, b]) => {
+      const x = dies.find(s => !s.clau && diesEntre(s.dia, c.dia) <= a && diesEntre(s.dia, c.dia) >= b &&
+        !dies.some(t => (t.clau === 'ritmeCursa' || t.clau === 'llarga') && Math.abs(diesEntre(t.dia, s.dia)) <= 1));
+      if (x) x.clau = 'ritmeCursa';
+    });
+    dies.forEach(s => { if (!s.clau) s.clau = 'suau'; });
+
+    // Càrrega prevista de la resta de dies (planificats i altres esports habituals) per a la projecció del TSB
+    const base = {};
+    const posar = (dia, v) => { base[dia] = (base[dia] || 0) + v; };
+    o.entrenos.filter(e => e.dia === hui && e.carrega > 0).forEach(e => posar(hui, e.carrega));
+    plans.forEach(p => posar(p.dia, (p.durada || 0) * (esExigent(p.intensitat) ? ctx.tpm.exigent : ctx.tpm.suau)));
+    for (let dia = hui; dia < c.dia; dia = sumarDies(dia, 1)) {
+      if (dia === hui && o.entrenos.some(e => e.dia === hui && e.tipus !== 'Running')) continue;
+      if (ambPla.has(dia)) continue;
+      posar(dia, ctx.altres[diaSetmana(dia)] || 0);
+    }
+
+    // 20 min és el mínim pràctic d'una sessió. Si amb tots els dies a 20 min no s'arriba al 41 % de reducció,
+    // es lleva algun rodatge suau (el més pròxim a la carrera): baixar la freqüència no empitjora el rendiment
+    // (Bosquet i col. 2007), i el volum sí que s'ha de baixar.
+    const traure = [];
+    const volumMinim = () => fetMin + planMin + dies.length * 20;
+    while (ref > 0 && 1 - volumMinim() / ref < 0.41) {
+      const i = dies.map(s => s.clau).lastIndexOf('suau');
+      if (i < 0) break;
+      traure.push(dies[i].dia);
+      dies.splice(i, 1);
+    }
+
+    const variables = dies.filter(s => s.clau !== 'activacio');
+    let res = null;
+    for (const reduccio of [0.5, 0.55, 0.6]) {
+      const pressupost = ref * (1 - reduccio) - fetMin - planMin - (dies.length - variables.length) * 20;
+      // pesos progressius: de 1 a 0,5 al llarg del taper; la tirada pesa 1,5 vegades
+      const pes = variables.map((s, i) => (1 - 0.5 * (variables.length > 1 ? i / (variables.length - 1) : 0)) * (s.clau === 'llarga' ? 1.5 : 1));
+      const sumaPes = pes.reduce((a, b) => a + b, 0) || 1;
+      variables.forEach((s, i) => {
+        const max = s.clau === 'llarga' ? ctx.perfil.durLlarga : ctx.perfil.durSuau + (s.clau === 'ritmeCursa' ? 10 : 0);
+        s.durada = entre(arrodonir5(pressupost * pes[i] / sumaPes), 20, max);
+        if (s.clau === 'llarga' && s.durada <= ctx.perfil.durSuau) s.clau = 'suau'; // tan curta no és una tirada
+        else if (s.clau === 'suau' && s.durada > ctx.perfil.durSuau) s.durada = ctx.perfil.durSuau;
+      });
+      const carregaDia = Object.assign({}, base);
+      dies.forEach(s => {
+        carregaDia[s.dia] = (carregaDia[s.dia] || 0) + s.durada * (s.clau === 'ritmeCursa' ? (ctx.tpm.suau + ctx.tpm.exigent) / 2 : ctx.tpm.suau);
+      });
+      const volum = fetMin + planMin + dies.reduce((a, s) => a + s.durada, 0);
+      // Escenari alternatiu: sense els altres esports habituals dels últims 6 dies abans de la carrera
+      const senseAltres = Object.assign({}, carregaDia);
+      for (let k = 1; k <= 6; k++) {
+        const dia = sumarDies(c.dia, -k);
+        if (dia >= hui && !ambPla.has(dia)) senseAltres[dia] = (senseAltres[dia] || 0) - (ctx.altres[diaSetmana(dia)] || 0);
+      }
+      res = { dies, traure, reduccio: ref > 0 ? 1 - volum / ref : null, ref, volum, n, inici,
+        tsb: ctx.inici ? projectarTsb(ctx.inici, carregaDia, hui, c.dia, ctx.P) : null,
+        tsbSenseAltres: ctx.inici ? projectarTsb(ctx.inici, senseAltres, hui, c.dia, ctx.P) : null };
+      if (res.tsb === null || res.tsb > 0) break;
+    }
+    return res;
+  }
+
   // Suggeriments de córrer per als pròxims nDies (a partir de hui). Torna codis, no text:
-  //   { dia, clau, esport, durada, intensitat, motius: [{ clau, carrera?, n? }], acceptable, carrera? }
-  // Regles (de més a menys prioritàries): dies amb carrera, planificats o ja fets no en tenen; abans i
-  // després d'una carrera manen la posada a punt (taper) i la recuperació; la fatiga dels últims dies i
-  // la ràtio aguda:crònica rebaixen hui i demà; la resta segueix la setmana tipus dels teus hàbits.
+  //   { dia, clau, esport, durada, intensitat, motius: [{ clau, … valors }], acceptable, carrera? }
+  // o: { hui, entrenos (amb carregues()), carreres, planificats, serie, P, prep (preparacio de hui) }
+  // Regles, de més a menys prioritàries:
+  //   1. Dies amb carrera, amb planificat o (hui) ja entrenats: res. Després d'una carrera, recuperació.
+  //   2. Carreres A/B: posada a punt (plaTaper). Carreres C: activació el dia d'abans.
+  //   3. La resta, la setmana tipus dels teus hàbits (tirada, una sessió de qualitat i rodatges suaus).
+  //   4. Hui i demà, segons l'estat de preparació: baix → descans o rodatge molt suau; moderat → res exigent;
+  //      i mai dues sessions exigents seguides si l'estat no és bo.
+  //   5. Distribució polaritzada/piramidal (Seiler): com a màxim 2 sessions exigents cada 7 dies.
   function suggeriments(o, nDies) {
-    const hui = o.hui, perfil = perfilHabits(o.entrenos, hui);
+    const hui = o.hui, P = o.P, perfil = perfilHabits(o.entrenos, hui);
     const carreres = o.carreres.slice().sort((a, b) => (a.dia < b.dia ? -1 : 1));
     const fets = new Set(o.entrenos.map(e => e.dia));
-    const planificats = new Set((o.planificats || []).map(p => p.dia));
+    const planificats = o.planificats || [];
+    const ambPla = new Set(planificats.map(p => p.dia));
     const ambCarrera = new Set(carreres.map(c => c.dia));
-    // fatiga: l'últim índex vàlid dels 3 últims dies
-    const fat = (o.fatiga || []).filter(f => f.index !== null && f.dia >= sumarDies(hui, -2) && f.dia <= hui).pop() || null;
+    const prep = o.prep || null, estat = prep ? prep.estat : 'insuficient';
     const ultima = o.serie && o.serie.length ? o.serie[o.serie.length - 1] : null;
-    const acwrAlt = !!(ultima && ultima.acwr !== null && ultima.acwr > ((o.params && o.params.acwr_aviso) || 1.5));
-    const al = alertes(o);
-    // Nivell per a hui i demà: 'alt' (fatiga alta o 2+ alarmes), 'moderat' (fatiga moderada, ràtio alta o 1 alarma) o null
-    const nivell = (fat && fat.estat === 'alta') || al.length >= 2 ? 'alt'
-      : (fat && fat.estat === 'moderada') || acwrAlt || al.length === 1 ? 'moderat' : null;
-    // Només una sessió de ritme a la setmana de cada carrera: si ja n'hi ha una planificada, no se'n proposa cap altra
-    const setmanaRitme = {};
-    carreres.forEach(c => {
-      if ((o.planificats || []).some(p => p.dia >= sumarDies(c.dia, -6) && p.dia <= sumarDies(c.dia, -3) &&
-          (p.intensitat === 'moderada' || p.intensitat === 'alta'))) setmanaRitme[c.dia] = true;
-    });
-    const out = [];
+    const ctx = { perfil, P, tpm: trimpPerMinut(o.entrenos, P, hui), altres: carregaAltres(o.entrenos, perfil, hui),
+      inici: ultima && ultima.dia === hui ? { ctl: ultima.ctl0, atl: ultima.atl0 } : null };
 
+    // Posades a punt de les carreres A/B que encara no han passat
+    const tapers = {}, resumTapers = [];
+    carreres.filter(c => c.dia > hui && c.prioritat !== 'C').forEach(c => {
+      if (diesEntre(hui, c.dia) > diesTaper(c)) return;
+      const t = plaTaper(o, ctx, c);
+      if (!t) return;
+      resumTapers.push(Object.assign({ carrera: c }, t));
+      const motiu = { clau: 'taper', carrera: c, red: t.reduccio, tsb: t.tsb, tsbSenseAltres: t.tsbSenseAltres, ref: t.ref, volum: t.volum, dies: t.n };
+      t.traure.forEach(dia => {
+        if (!tapers[dia]) tapers[dia] = { clau: 'descans', motius: [Object.assign({}, motiu, { clau: 'taperDescans', n: diesEntre(dia, c.dia) })] };
+      });
+      t.dies.forEach(s => {
+        if (tapers[s.dia]) return;
+        tapers[s.dia] = { clau: s.clau, durada: s.durada, carrera: s.clau === 'ritmeCursa' ? c : undefined,
+          motius: [{ clau: 'taper', carrera: c, n: diesEntre(s.dia, c.dia), red: t.reduccio, tsb: t.tsb, tsbSenseAltres: t.tsbSenseAltres, ref: t.ref, volum: t.volum, dies: t.n }] };
+      });
+    });
+
+    // Sessions exigents (fetes, planificades i ja suggerides) per a les regles 4 i 5
+    const exigentDia = {};
+    o.entrenos.forEach(e => { if (esExigent(e.intensitat)) exigentDia[e.dia] = true; });
+    planificats.forEach(p => { if (esExigent(p.intensitat)) exigentDia[p.dia] = true; });
+    const exigents7 = (dia) => { let n = 0; for (let k = 1; k <= 6; k++) if (exigentDia[sumarDies(dia, -k)]) n++; return n; };
+
+    const out = [];
     for (let k = 0; k < (nDies || 14); k++) {
       const dia = sumarDies(hui, k);
-      if (ambCarrera.has(dia) || planificats.has(dia) || (dia === hui && fets.has(dia))) continue;
+      if (ambCarrera.has(dia) || ambPla.has(dia) || (dia === hui && fets.has(dia))) continue;
       const wd = diaSetmana(dia), diaCorrer = perfil.diesCorrer.indexOf(wd) >= 0;
       const propera = carreres.find(c => c.dia > dia) || null;
       const anterior = carreres.filter(c => c.dia < dia).pop() || null;
       const fins = propera ? diesEntre(dia, propera.dia) : null;
       const des = anterior ? diesEntre(anterior.dia, dia) : null;
-      const important = propera && propera.prioritat !== 'C';
-      const llargaCarrera = propera && (!(propera.dist > 0) || propera.dist >= 15);
       const diesRecup = anterior ? (anterior.dist >= 30 ? 5 : anterior.dist >= 15 ? 3 : 2) : 0;
       let s = null;
 
@@ -395,56 +710,45 @@ var Model = (function () {
         s = des === 1 ? { clau: 'descans' }
           : diaCorrer ? { clau: 'suauCurt', durada: entre(arrodonir5(perfil.durSuau * 0.6), 20, 30) } : null;
         if (s) s.motius = [{ clau: 'postCarrera', carrera: anterior }];
-      } else if (fins === 1) {
+      } else if (tapers[dia]) {
+        s = Object.assign({}, tapers[dia], { motius: tapers[dia].motius.slice() });
+      } else if (fins === 1 && propera.prioritat === 'C') {
         s = { clau: 'activacio', durada: 20, motius: [{ clau: 'preCarrera1', carrera: propera }] };
-      } else if (fins === 2 && important) {
-        s = { clau: 'descans', motius: [{ clau: 'preCarrera2', carrera: propera }] };
-      } else if (fins !== null && fins <= 6 && important) {
-        if (diaCorrer) {
-          const setmana = propera.dia;
-          if (!setmanaRitme[setmana] && fins >= 4) {
-            setmanaRitme[setmana] = true;
-            s = { clau: 'ritmeCursa', durada: entre(arrodonir5(perfil.durSuau * 0.9), 35, 50), carrera: propera };
-          } else {
-            s = { clau: 'suauCurt', durada: entre(arrodonir5(perfil.durSuau * 0.7), 25, 40) };
-          }
-          s.motius = [{ clau: 'setmanaCarrera', carrera: propera }];
-        }
       } else if (diaCorrer) {
         if (wd === perfil.llarga) s = { clau: 'llarga', durada: perfil.durLlarga };
         else if (wd === perfil.qualitat) s = { clau: Math.floor(diesEntre('2024-01-01', dia) / 7) % 2 ? 'tempo' : 'series', durada: entre(perfil.durSuau + 10, 45, 60) };
         else s = { clau: 'suau', durada: perfil.durSuau };
         s.motius = [{ clau: 'habit' }];
-        if (fins !== null && fins <= 13 && important && llargaCarrera) {
-          s.durada = arrodonir5(s.durada * (s.clau === 'llarga' ? 0.7 : 0.85));
-          s.motius = [{ clau: 'taper2', carrera: propera, n: fins }];
-        }
       }
       if (!s) continue;
 
-      // Fatiga, càrrega i alarmes: només per a hui i demà (més enllà no se sap com estaràs)
-      if (k <= 1 && nivell && s.clau !== 'descans' && s.clau !== 'activacio') {
-        if (nivell === 'alt') {
-          s = diaCorrer ? { clau: 'suauCurt', durada: 25 } : { clau: 'descans' };
-          s.motius = (fat && fat.estat === 'alta' ? [{ clau: 'fatigaAlta' }] : []).concat(al);
-        } else {
-          if (['series', 'tempo', 'ritmeCursa', 'llarga'].indexOf(s.clau) >= 0) {
-            s = { clau: 'suau', durada: Math.min(s.durada, perfil.durSuau), motius: s.motius.slice() };
-          }
-          s.durada = arrodonir5(s.durada * (acwrAlt ? 0.8 : 1));
-          if (fat && fat.estat === 'moderada') s.motius.push({ clau: 'fatigaModerada' });
-          if (acwrAlt) s.motius.push({ clau: 'acwr' });
-          s.motius = s.motius.concat(al);
+      // Regla 4: estat de preparació (només hui i demà: més enllà no se sap com estaràs)
+      if (k <= 1 && prep && s.clau !== 'descans') {
+        if (estat === 'baix' && s.clau !== 'activacio') {
+          s = diaCorrer || tapers[dia] ? { clau: 'suauCurt', durada: 25 } : { clau: 'descans' };
+          s.motius = [{ clau: 'estatBaix', prep }];
+        } else if (estat === 'moderat' && EXIGENTS.indexOf(s.clau) >= 0) {
+          s = { clau: 'suau', durada: Math.min(s.durada, perfil.durSuau), motius: s.motius.concat([{ clau: 'estatModerat', prep }]) };
+        } else if (estat === 'moderat' && s.clau === 'llarga') {
+          s = { clau: 'suau', durada: perfil.durSuau, motius: s.motius.concat([{ clau: 'estatModerat', prep }]) };
+        }
+        if (EXIGENTS.indexOf(s.clau) >= 0 && estat !== 'bo' && exigentDia[sumarDies(dia, -1)]) {
+          s = { clau: 'suau', durada: Math.min(s.durada, perfil.durSuau), motius: s.motius.concat([{ clau: 'duraAhir', estat }]) };
         }
       }
+      // Regla 5: distribució d'intensitat (en la posada a punt mana mantindre la intensitat, Bosquet 2007)
+      if (EXIGENTS.indexOf(s.clau) >= 0 && !(tapers[dia] && s.clau === tapers[dia].clau)) {
+        const n = exigents7(dia);
+        if (n >= 2) s = { clau: 'suau', durada: Math.min(s.durada, perfil.durSuau), motius: s.motius.concat([{ clau: 'polaritzat', n }]) };
+      }
+      if (EXIGENTS.indexOf(s.clau) >= 0) exigentDia[dia] = true;
 
-      const intensitat = { suau: 'suau', suauCurt: 'suau', llarga: 'suau', activacio: 'suau', tempo: 'moderada', ritmeCursa: 'moderada', series: 'alta' };
       out.push(Object.assign({
-        dia, esport: s.clau === 'descans' ? null : 'Running', intensitat: intensitat[s.clau] || '',
+        dia, esport: s.clau === 'descans' ? null : 'Running', intensitat: INTENSITAT_SUGG[s.clau] || '',
         acceptable: s.clau !== 'descans',
       }, s));
     }
-    return { llista: out, perfil, fatiga: fat, acwrAlt, alertes: al, nivell };
+    return { llista: out, perfil, prep, tapers: resumTapers };
   }
 
   // Un planificat està fet si eixe dia hi ha un entrenament del mateix grup d'esport
@@ -457,7 +761,9 @@ var Model = (function () {
     return c ? Object.assign({ dies: diesEntre(hui, c.dia) }, c) : null;
   }
 
-  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment, fatiga, estatFatiga,
-           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, alertes, suggeriments, planificatFet };
+  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment,
+           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, suggeriments, planificatFet,
+           parametres, zonesFc, intensitatFc, intensitatRpe, trimpBanister, rtss, ritmeLlindarRiegel, calibrar, carregues,
+           preparacio, diesTaper, plaTaper, projectarTsb, fiabilitatCtl, mediana };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

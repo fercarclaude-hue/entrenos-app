@@ -11,6 +11,7 @@ var UI = (function () {
     afegir: s('<path d="M12 5v14M5 12h14"/>'),
     envia: s('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>'),
     nova: s('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+    benestar: s('<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.8h6V4"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>'),
   };
 
   function cap(titol, sub, accioHtml) {
@@ -26,7 +27,7 @@ var UI = (function () {
     return `<div class="buit"><div class="ico" aria-hidden="true">${icona}</div><p>${F.esc(text)}</p></div>`;
   }
 
-  // Fila d'un entrenament fet
+  // Fila d'un entrenament fet. És un botó: en tocar-lo s'obri el formulari de l'RPE (delegació a app.js).
   function filaEntreno(e, hui) {
     const sp = Esports.info(e.tipus);
     const parts = [];
@@ -35,13 +36,17 @@ var UI = (function () {
     if (e.tipus === 'Running' && e.ritme) parts.push(F.ritme(e.ritme));
     if (e.fcMitja) parts.push(F.t(T.entreno.lpm, { n: F.num(e.fcMitja) }));
     if (e.desnivell) parts.push(F.t(T.entreno.desnivell, { n: F.num(e.desnivell) }));
+    if (e.rpe !== null && e.rpe !== undefined) parts.push(F.t(T.entreno.rpe, { n: e.rpe }));
+    const metode = e.fcAigua && (e.rpe === null || e.rpe === undefined) ? T.entreno.fcAigua
+      : e.metode ? T.entreno.metodes[e.metode] : e.trimp === null ? T.entreno.senseCarrega : '';
     const quan = F.diaRelatiu(e.dia, hui) + ' ' + F.aLes(e.hora);
-    return `<div class="entreno" style="--c:${sp.color}">
+    return `<button type="button" class="entreno" style="--c:${sp.color}" data-rpe-entreno="${F.esc(e.id)}">
       <div class="ico" aria-hidden="true">${sp.icona}</div>
       <div><span class="t">${F.esc(sp.nom)}</span> <span class="d">· ${F.esc(quan)}</span></div>
       <div class="trimp">${e.trimp === null ? T.app.sense : F.num(e.trimp)}<small>${F.esc(T.entreno.trimp)}${e.estimat ? '*' : ''}</small></div>
-      <div class="m">${F.esc(parts.join(' · '))}${e.estimat ? ' · <span title="' + F.esc(T.entreno.estimat) + '">* ' + F.esc(T.entreno.estimat) + '</span>' : ''}</div>
-    </div>`;
+      <div class="m">${F.esc(parts.join(' · '))}${metode ? (parts.length ? ' · ' : '') + '<span class="metode">' + (e.estimat ? '* ' : '') + F.esc(metode) + '</span>' : ''}
+        <span class="ocult-visual">${F.esc(T.entreno.posaRpe)}</span></div>
+    </button>`;
   }
 
   function comEsCalcula(text) {
