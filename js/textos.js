@@ -182,7 +182,77 @@ var T = {
     totsEsports: 'Tots',
     senseEntrenos: 'No hi ha entrenaments amb este filtre.',
     mesAntics: 'Mostra setmanes anteriors',
-    proximament: 'Prompte: vista mensual i setmanal amb entrenaments suggerits i planificats.',
+    vista: 'Vista',
+    mes: 'Mes',
+    setmana: 'Setmana',
+    anterior: 'Anterior',
+    seguent: 'Següent',
+    anarAHui: 'Hui',
+    diesSetmana: ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg'],
+    planificar: 'Planifica un entrenament',
+    planificarDia: 'Planifica',
+    res: 'Res previst',
+    resumPlanificats: { u: '1 planificat', n: '{n} planificats' },
+    llegenda: { fet: 'Fet', planificat: 'Planificat', suggerit: 'Suggeriment', carrera: 'Carrera' },
+    estatFet: 'Fet ✓',
+    planificat: 'Planificat',
+    suggeriment: 'Suggeriment',
+    accepta: 'Afig-lo',
+    acceptat: 'Afegit al calendari',
+    perQue: 'Per què?',
+    veureCarrera: 'Veure la carrera',
+    // Formulari d'entrenament planificat
+    nou: 'Nou entrenament',
+    editar: "Edita l'entrenament",
+    esborra: "Esborra l'entrenament",
+    confirmaEsborrar: 'Vols esborrar este entrenament planificat?',
+    desat: 'Entrenament desat',
+    esborrat: 'Entrenament esborrat',
+    camps: { data: 'Data', esport: 'Esport', tipus: 'Tipus', durada: 'Durada (min)', dist: 'Distància (km)', intensitat: 'Intensitat', notes: 'Notes' },
+    placeholders: { tipus: 'p. ex. Rodatge suau', durada: 'p. ex. 45', dist: 'p. ex. 8', notes: 'Ritmes, recorregut, sensacions esperades…' },
+    esportsForm: ['Running', 'Basketball', 'Swimming', 'Soccer', 'Cycling', 'Walking', 'TraditionalStrengthTraining', 'Other'],
+    tipusPerEsport: {
+      Running: ['Rodatge suau', 'Tirada llarga', 'Sèries', 'Tempo', 'Fartlek', 'Ritme de cursa', 'Activació', 'Rodatge curt'],
+      Basketball: ['Entrenament', 'Partit'], Swimming: ['Classe', 'Tècnica', 'Sèries'], Soccer: ['Entrenament', 'Partit'],
+    },
+    intensitats: { '': 'Cap', suau: 'Suau', moderada: 'Moderada', alta: 'Alta' },
+    ajudaIntensitat: 'Suau = Z2 (< 152 ppm) · Moderada = Z3 (152–167) · Alta = Z4–Z5 (≥ 168)',
+    errors: {
+      data: "Tria la data de l'entrenament.",
+      tipusODurada: 'Posa almenys el tipus, la durada o la distància.',
+      durada: 'La durada ha de ser un número de minuts.',
+      dist: 'La distància ha de ser un número de quilòmetres.',
+    },
+    // Suggeriments: títol i detall de cada tipus
+    sugg: {
+      suau: { t: 'Rodatge suau', d: 'Z2: per davall de 152 ppm. Has de poder parlar mentre corres.' },
+      suauCurt: { t: 'Rodatge curt', d: 'Molt suau (Z1–Z2). Ha de deixar-te les cames millor que abans.' },
+      llarga: { t: 'Tirada llarga', d: 'Tota a Z2 (< 152 ppm). Si et trobes bé, els últims 10 min una mica més alegres.' },
+      series: { t: 'Sèries', d: "10 min suau + 5–6 × 1 km a Z4 (168–183 ppm) amb 2 min al trot + 10 min de tornada a la calma." },
+      tempo: { t: 'Tempo', d: '15 min suau + 20 min a Z3 alta (160–167 ppm) + 10 min suau.' },
+      ritmeCursa: { t: 'Ritme de cursa', d: '15 min suau + 3 × 1 km a ritme de carrera ({r}) amb 2 min al trot + 10 min suau.' },
+      activacio: { t: 'Activació', d: '15–20 min molt suau + 4 rectes de 80 m progressives. Res més.' },
+      descans: { t: 'Descans', d: 'Dia sense córrer. Si vols, caminar, estirar o nadar molt suau.' },
+    },
+    ritmeCursaGeneric: 'el que penses portar',
+    motius: {
+      habit: 'Segueix la teua setmana habitual (sols córrer estos dies).',
+      taper2: 'Falten {n} dies per a {nom}: es baixa el volum (sobretot la tirada) per a arribar fresc sense perdre forma.',
+      setmanaCarrera: "Setmana de {nom}: menys volum, però amb una mica de ritme perquè les cames no s'adormen.",
+      preCarrera1: 'Demà és {nom}: només cal activar les cames.',
+      preCarrera2: 'Falten 2 dies per a {nom}: descansar ara ajuda a arribar amb les cames fresques.',
+      postCarrera: 'Recuperació després de {nom}.',
+      fatigaAlta: 'El teu índex de fatiga està alt: millor descansar o córrer molt suau.',
+      fatigaModerada: "Tens fatiga moderada: es canvia l'entrenament exigent per un de suau.",
+      acwr: 'La càrrega dels últims 7 dies ha pujat molt respecte a la de les últimes 4 setmanes (ràtio > 1,5): es rebaixa un poc.',
+    },
+    explicaSuggeriments:
+      "Els suggeriments són per als pròxims 14 dies i només per a córrer. Els dies i les durades ixen dels teus hàbits de " +
+      "les últimes 8 setmanes (els dies que més sols córrer; la durada habitual i la tirada més llarga del mes). Abans d'una " +
+      "carrera A o B es baixa el volum de manera progressiva i es manté una mica d'intensitat (posada a punt o «taper»: " +
+      "Bosquet i col. 2007 la situen al voltant del 40–60 % menys de volum en 2 setmanes). La fatiga i la ràtio aguda:crònica " +
+      "només canvien hui i demà. No es proposa res els dies amb carrera, amb un entrenament planificat o ja fet. Són " +
+      "orientacions: si et trobes malament o tens dolor, mana el cos.",
   },
 
   carreres: {

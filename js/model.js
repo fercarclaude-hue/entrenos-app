@@ -72,7 +72,17 @@ var Model = (function () {
       }))
       .sort((a, b) => (a.dia < b.dia ? -1 : 1));
 
-    return { entrenos, diari, carreres, params: raw.params || {}, sync: raw.sync || {}, generat: raw.generat || null };
+    // Entrenaments planificats (fase 6): poden faltar en dades antigues
+    const planificats = objectes(raw.planificats)
+      .filter(p => p.fecha && p.id)
+      .map(p => ({
+        id: String(p.id), dia: String(p.fecha).slice(0, 10), esport: String(p.deporte || 'Other'),
+        tipus: String(p.tipo || ''), durada: num(p.duracion_min), dist: num(p.distancia_km),
+        intensitat: String(p.intensidad || ''), notes: String(p.notas || ''), origen: String(p.origen || ''),
+      }))
+      .sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0));
+
+    return { entrenos, diari, carreres, planificats, params: raw.params || {}, sync: raw.sync || {}, generat: raw.generat || null };
   }
 
   // ---------- càrrega: Banister (CTL/ATL/TSB) + ràtio aguda:crònica EWMA ----------
@@ -270,12 +280,157 @@ var Model = (function () {
     return fets.length ? fets.reduce((a, b) => (b.dist > a.dist ? b : a)) : null;
   }
 
+  // ---------- calendari: hàbits i suggeriments ----------
+  const diaSetmana = (dia) => (d(dia).getUTCDay() + 6) % 7; // 0 = dilluns … 6 = diumenge
+  const arrodonir5 = (x) => Math.round(x / 5) * 5;
+  const entre = (x, a, b) => Math.max(a, Math.min(b, x));
+
+  // Hàbits de les últimes 8 setmanes: quins dies de la setmana sols córrer, quins fas altres esports
+  // de manera habitual (≥ 3 vegades) i quant duren els teus rodatges.
+  function perfilHabits(entrenos, hui) {
+    const desde = sumarDies(hui, -56);
+    const recents = entrenos.filter(e => e.dia >= desde && e.dia < hui);
+    const correr = recents.filter(e => e.tipus === 'Running');
+    const perDia = [0, 0, 0, 0, 0, 0, 0];
+    new Set(correr.map(e => e.dia)).forEach(dia => { perDia[diaSetmana(dia)]++; });
+    const ordenats = (idx) => idx.filter(i => perDia[i] >= 2).sort((a, b) => perDia[b] - perDia[a] || a - b);
+    const capDeSetmana = ordenats([5, 6]).slice(0, 1);
+    let diesCorrer = capDeSetmana.concat(ordenats([0, 1, 2, 3, 4]).slice(0, 3));
+    [0, 2, 5].forEach(i => { if (diesCorrer.length < 3 && diesCorrer.indexOf(i) < 0) diesCorrer.push(i); });
+    diesCorrer.sort((a, b) => a - b);
+
+    const altres = {}; // dia de la setmana -> esports habituals (que no són córrer)
+    const comptes = {};
+    recents.filter(e => e.tipus !== 'Running').forEach(e => {
+      const k = diaSetmana(e.dia) + '|' + e.tipus;
+      comptes[k] = (comptes[k] || 0) + 1;
+    });
+    Object.keys(comptes).forEach(k => {
+      if (comptes[k] < 3) return;
+      const p = k.split('|');
+      (altres[p[0]] = altres[p[0]] || []).push(p[1]);
+    });
+
+    const durades = correr.filter(e => e.dia >= sumarDies(hui, -28) && e.durada > 0).map(e => e.durada).sort((a, b) => a - b);
+    const mediana = durades.length ? durades[Math.floor(durades.length / 2)] : 40;
+    const maxima = durades.length ? durades[durades.length - 1] : 60;
+
+    // Dia de la tirada llarga: el de cap de setmana (o l'últim dia de córrer). Dia de qualitat: un altre dia
+    // de córrer, millor si no és al costat de la tirada ni coincideix amb bàsquet o futbol.
+    const llarga = capDeSetmana.length ? capDeSetmana[0] : diesCorrer[diesCorrer.length - 1];
+    const intens = (i) => (altres[i] || []).some(t => t === 'Basketball' || t === 'Soccer');
+    const lluny = (i) => Math.abs(i - llarga) > 1 && Math.abs(i - llarga) < 6;
+    const candidats = diesCorrer.filter(i => i !== llarga);
+    const qualitat = candidats.filter(i => lluny(i) && !intens(i))[0] ??
+      candidats.filter(i => lluny(i))[0] ?? (candidats.length ? candidats[0] : null);
+
+    return {
+      diesCorrer, altres, perDia, llarga, qualitat, sessions8: correr.length,
+      durSuau: entre(arrodonir5(mediana), 30, 60), durLlarga: entre(arrodonir5(maxima * 1.05), 50, 120),
+    };
+  }
+
+  // Suggeriments de córrer per als pròxims nDies (a partir de hui). Torna codis, no text:
+  //   { dia, clau, esport, durada, intensitat, motius: [{ clau, carrera?, n? }], acceptable, carrera? }
+  // Regles (de més a menys prioritàries): dies amb carrera, planificats o ja fets no en tenen; abans i
+  // després d'una carrera manen la posada a punt (taper) i la recuperació; la fatiga dels últims dies i
+  // la ràtio aguda:crònica rebaixen hui i demà; la resta segueix la setmana tipus dels teus hàbits.
+  function suggeriments(o, nDies) {
+    const hui = o.hui, perfil = perfilHabits(o.entrenos, hui);
+    const carreres = o.carreres.slice().sort((a, b) => (a.dia < b.dia ? -1 : 1));
+    const fets = new Set(o.entrenos.map(e => e.dia));
+    const planificats = new Set((o.planificats || []).map(p => p.dia));
+    const ambCarrera = new Set(carreres.map(c => c.dia));
+    // fatiga: l'últim índex vàlid dels 3 últims dies
+    const fat = (o.fatiga || []).filter(f => f.index !== null && f.dia >= sumarDies(hui, -2) && f.dia <= hui).pop() || null;
+    const ultima = o.serie && o.serie.length ? o.serie[o.serie.length - 1] : null;
+    const acwrAlt = !!(ultima && ultima.acwr !== null && ultima.acwr > ((o.params && o.params.acwr_aviso) || 1.5));
+    // Només una sessió de ritme a la setmana de cada carrera: si ja n'hi ha una planificada, no se'n proposa cap altra
+    const setmanaRitme = {};
+    carreres.forEach(c => {
+      if ((o.planificats || []).some(p => p.dia >= sumarDies(c.dia, -6) && p.dia <= sumarDies(c.dia, -3) &&
+          (p.intensitat === 'moderada' || p.intensitat === 'alta'))) setmanaRitme[c.dia] = true;
+    });
+    const out = [];
+
+    for (let k = 0; k < (nDies || 14); k++) {
+      const dia = sumarDies(hui, k);
+      if (ambCarrera.has(dia) || planificats.has(dia) || (dia === hui && fets.has(dia))) continue;
+      const wd = diaSetmana(dia), diaCorrer = perfil.diesCorrer.indexOf(wd) >= 0;
+      const propera = carreres.find(c => c.dia > dia) || null;
+      const anterior = carreres.filter(c => c.dia < dia).pop() || null;
+      const fins = propera ? diesEntre(dia, propera.dia) : null;
+      const des = anterior ? diesEntre(anterior.dia, dia) : null;
+      const important = propera && propera.prioritat !== 'C';
+      const llargaCarrera = propera && (!(propera.dist > 0) || propera.dist >= 15);
+      const diesRecup = anterior ? (anterior.dist >= 30 ? 5 : anterior.dist >= 15 ? 3 : 2) : 0;
+      let s = null;
+
+      if (des !== null && des <= diesRecup) {
+        s = des === 1 ? { clau: 'descans' }
+          : diaCorrer ? { clau: 'suauCurt', durada: entre(arrodonir5(perfil.durSuau * 0.6), 20, 30) } : null;
+        if (s) s.motius = [{ clau: 'postCarrera', carrera: anterior }];
+      } else if (fins === 1) {
+        s = { clau: 'activacio', durada: 20, motius: [{ clau: 'preCarrera1', carrera: propera }] };
+      } else if (fins === 2 && important) {
+        s = { clau: 'descans', motius: [{ clau: 'preCarrera2', carrera: propera }] };
+      } else if (fins !== null && fins <= 6 && important) {
+        if (diaCorrer) {
+          const setmana = propera.dia;
+          if (!setmanaRitme[setmana] && fins >= 4) {
+            setmanaRitme[setmana] = true;
+            s = { clau: 'ritmeCursa', durada: entre(arrodonir5(perfil.durSuau * 0.9), 35, 50), carrera: propera };
+          } else {
+            s = { clau: 'suauCurt', durada: entre(arrodonir5(perfil.durSuau * 0.7), 25, 40) };
+          }
+          s.motius = [{ clau: 'setmanaCarrera', carrera: propera }];
+        }
+      } else if (diaCorrer) {
+        if (wd === perfil.llarga) s = { clau: 'llarga', durada: perfil.durLlarga };
+        else if (wd === perfil.qualitat) s = { clau: Math.floor(diesEntre('2024-01-01', dia) / 7) % 2 ? 'tempo' : 'series', durada: entre(perfil.durSuau + 10, 45, 60) };
+        else s = { clau: 'suau', durada: perfil.durSuau };
+        s.motius = [{ clau: 'habit' }];
+        if (fins !== null && fins <= 13 && important && llargaCarrera) {
+          s.durada = arrodonir5(s.durada * (s.clau === 'llarga' ? 0.7 : 0.85));
+          s.motius = [{ clau: 'taper2', carrera: propera, n: fins }];
+        }
+      }
+      if (!s) continue;
+
+      // Fatiga i càrrega: només per a hui i demà (més enllà no se sap com estaràs)
+      if (k <= 1 && s.clau !== 'descans' && s.clau !== 'activacio') {
+        if (fat && fat.estat === 'alta') {
+          s = diaCorrer ? { clau: 'suauCurt', durada: 25 } : { clau: 'descans' };
+          s.motius = [{ clau: 'fatigaAlta' }];
+        } else if ((fat && fat.estat === 'moderada') || acwrAlt) {
+          if (['series', 'tempo', 'ritmeCursa', 'llarga'].indexOf(s.clau) >= 0) {
+            s = { clau: 'suau', durada: Math.min(s.durada, perfil.durSuau), motius: s.motius.slice() };
+          }
+          s.durada = arrodonir5(s.durada * (acwrAlt ? 0.8 : 1));
+          s.motius.push({ clau: fat && fat.estat === 'moderada' ? 'fatigaModerada' : 'acwr' });
+        }
+      }
+
+      const intensitat = { suau: 'suau', suauCurt: 'suau', llarga: 'suau', activacio: 'suau', tempo: 'moderada', ritmeCursa: 'moderada', series: 'alta' };
+      out.push(Object.assign({
+        dia, esport: s.clau === 'descans' ? null : 'Running', intensitat: intensitat[s.clau] || '',
+        acceptable: s.clau !== 'descans',
+      }, s));
+    }
+    return { llista: out, perfil, fatiga: fat, acwrAlt };
+  }
+
+  // Un planificat està fet si eixe dia hi ha un entrenament del mateix grup d'esport
+  function planificatFet(p, entrenos, grup) {
+    return entrenos.some(e => e.dia === p.dia && grup(e.tipus) === grup(p.esport));
+  }
+
   function proximaCarrera(carreres, hui) {
     const c = carreres.find(x => x.dia >= hui);
     return c ? Object.assign({ dies: diesEntre(hui, c.dia) }, c) : null;
   }
 
   return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment, fatiga, estatFatiga,
-           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera };
+           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, suggeriments, planificatFet };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

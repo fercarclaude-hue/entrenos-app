@@ -58,7 +58,9 @@ var App = (function () {
     aplicar(paquet);
     render();
   }
-  function avisar(text) { posarBanda({ id: 'accio', tipus: 'ok', auto: 4000, text }); }
+  function avisar(text, tipus) {
+    posarBanda(tipus === 'error' ? { id: 'accio', tipus: 'error', text } : { id: 'accio', tipus: 'ok', auto: 4000, text });
+  }
 
   // ---------- bandes (avisos a sobre de la barra de pestanyes) ----------
   function posarBanda(b) {

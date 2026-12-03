@@ -198,7 +198,7 @@ details.com p { font-size: var(--fs-s); color: var(--ink-2); margin: 6px 0 0; }
 }
 
 /* Entrenaments */
-.entreno { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grid); }
+.entreno { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--grid); }
 .entreno:last-child { border-bottom: 0; }
 .entreno .ico { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px;
                 background: color-mix(in srgb, var(--c) 18%, transparent); grid-row: span 2; }
@@ -207,6 +207,67 @@ details.com p { font-size: var(--fs-s); color: var(--ink-2); margin: 6px 0 0; }
 .entreno .m { color: var(--ink-2); font-size: var(--fs-s); grid-column: 2 / 3; font-variant-numeric: tabular-nums; }
 .entreno .trimp { text-align: right; grid-row: span 2; font-weight: 700; font-variant-numeric: tabular-nums; }
 .entreno .trimp small { display: block; font-weight: 400; color: var(--ink-2); font-size: var(--fs-xs); }
+
+/* ===== Calendari ===== */
+.cal-mode { margin: 4px 0 8px; }
+.cal-nav { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.cal-titol { flex: 1; margin: 0; text-align: center; font-size: var(--fs-l); font-weight: 600; }
+.cal-nav .btn.text:disabled { visibility: hidden; }
+.cal-mes { padding: 12px 8px; }
+.cal-capdies, .cal-graella { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-capdies span { text-align: center; font-size: var(--fs-xs); color: var(--ink-2); font-weight: 600; padding-bottom: 6px; }
+.cal-graella { gap: 2px; }
+.cal-dia {
+  min-height: 52px; padding: 4px 0 6px; border: 0; border-radius: 10px; background: none; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; font: inherit; color: var(--ink);
+}
+.cal-dia .n { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+              font-size: var(--fs-m); font-variant-numeric: tabular-nums; }
+.cal-dia.fora { color: var(--ink-3); }
+.cal-dia.fora .marques { opacity: .5; }
+.cal-dia.hui .n { background: var(--accent); color: #fff; font-weight: 700; }
+.cal-dia.sel { background: var(--accent-soft); }
+.cal-dia.amb-carrera .n { box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-dia.hui.amb-carrera .n { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 2px var(--accent); }
+.marques { display: flex; gap: 3px; min-height: 8px; align-items: center; justify-content: center; flex-wrap: wrap; max-width: 44px; }
+.mq { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.mq-fet { background: var(--c); }
+.mq-plan { border: 2px solid var(--c); }
+.mq-sugg { border: 1.5px dashed var(--ink-2); }
+.mq-carrera { border-radius: 2px; background: var(--accent); transform: rotate(45deg); width: 7px; height: 7px; }
+.mq-mes { font-style: normal; font-size: 10px; line-height: 8px; color: var(--ink-2); }
+.cal-llegenda { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; font-size: var(--fs-xs); color: var(--ink-2); margin: 10px 0 2px; }
+.cal-llegenda span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-resum { color: var(--ink-2); font-size: var(--fs-s); text-align: center; margin: 0 0 4px; }
+.cal-dia-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-dia-cap h3 { margin: 0; font-size: var(--fs-m); font-weight: 600; }
+.cal-dia-cap .btn.text { min-height: 36px; font-size: var(--fs-s); }
+.cal-dia-card { padding: 10px 16px 6px; margin-bottom: 8px; }
+.cal-dia-card.hui { border-color: var(--accent); }
+.cal-dia-card .buit-petit, .cal-detall .buit-petit { margin: 2px 0 8px; }
+/* Elements del dia: fet = farcit · planificat = contorn · suggeriment = contorn discontinu · carrera = bandera */
+button.entreno, a.entreno { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--grid); text-align: left;
+  font: inherit; color: inherit; text-decoration: none; cursor: pointer; }
+button.entreno:last-child, a.entreno:last-child { border-bottom: 0; }
+.item-plan .ico { background: transparent; border: 2px solid var(--c); }
+.item-plan .estat-plan { grid-row: span 2; font-size: var(--fs-xs); font-weight: 600; color: var(--ink-2); text-align: right; }
+.item-plan.complert .estat-plan { color: var(--good-ink); }
+.notes-linia { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-sugg .ico { background: transparent; border: 2px dashed var(--ink-3); }
+.item-sugg .t { color: var(--ink); }
+.item-sugg .etq { display: block; }
+.item-sugg .m { grid-column: 2 / 4; }
+.item-sugg .btn { grid-row: 1; grid-column: 3; }
+.item-carrera .ico { background: var(--accent-soft); }
+.btn.petit { min-height: 36px; padding: 0 14px; font-size: var(--fs-s); }
+details.perque summary { cursor: pointer; color: var(--accent-ink); font-size: var(--fs-s); min-height: 32px; display: inline-flex; align-items: center; }
+details.perque p { margin: 2px 0 4px; }
+.dos-camps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.dos-camps > div, .entreno > div { min-width: 0; }
+.dialeg input, .dialeg select, .dialeg textarea { min-width: 0; max-width: 100%; }
+select { -webkit-appearance: none; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
 .setmana-cap { margin-bottom: 4px; }
 .card .setmana-cap h2 { text-transform: none; letter-spacing: 0; font-size: var(--fs-l); color: var(--ink); margin: 0; }
 .setmana-cap .r { color: var(--ink-2); font-size: var(--fs-s); margin-top: 2px; }
@@ -319,3 +380,5 @@ table.taula th:first-child, table.taula td:first-child { text-align: left; }
 .factor .barra i.menys { right: 50%; background: var(--div-pos); border-radius: 4px 0 0 4px; }
 .factor .efecte { font-size: 11px; text-align: center; }
 .ef-mes { color: var(--critical-ink); } .ef-menys { color: var(--accent-ink); } .ef-neutre { color: var(--ink-3); }
+.cal-explica { padding: 0 4px 8px; }
+.cal-explica details.com { margin-top: 0; }
