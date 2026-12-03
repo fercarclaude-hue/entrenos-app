@@ -23,22 +23,26 @@ var VistaInici = (function () {
     </section>`;
   }
 
-  // fmtVal (opcional): com es mostra el valor gran (p. ex. la temperatura, com a diferència amb la base)
-  function filaMarcador(nom, m, fmt, extra, fmtVal) {
-    if (!m || m.estat === 'senseDades') {
-      return `<div class="marcador"><div class="nom">${F.esc(nom)}</div><div class="val">${T.app.sense}</div>
-        <div class="det est-normal">${F.esc(T.inici.estatsMarcador.senseDades)}</div></div>`;
+  // ---------- fatiga i recuperació ----------
+  const COLOR_FATIGA = { recuperat: 'var(--good)', normal: 'var(--accent)', moderada: 'var(--warning)', alta: 'var(--critical)' };
+  const DIES_GRAFIC_FATIGA = 60;
+
+  function fmtFactor(clau, v, f) {
+    switch (clau) {
+      case 'vfc': return F.num(v) + ' ms';
+      case 'carrega': return F.t(T.inici.trimpDia, { n: F.num(v) });
+      case 'fcRepos': return F.t(T.entreno.lpm, { n: F.num(v) });
+      case 'son': case 'sonReparador': return F.hores(v);
+      case 'passos': return F.num(v);
+      case 'freqResp': return F.t(T.inici.respMin, { n: F.num(v, 1) });
+      case 'tempCanell': return f ? F.t(T.inici.sobreBase, { n: F.signe(v - f.base, 1) }) : F.num(v, 1) + ' °C';
+      default: return F.num(v, 1);
     }
-    const fletxa = m.z > 0.5 ? '▲' : m.z < -0.5 ? '▼' : '●';
-    return `<div class="marcador"><div class="nom">${F.esc(nom)}</div><div class="val">${F.esc((fmtVal || fmt)(m.valor, m))}</div>
-      <div class="det est-${m.estat}"><span aria-hidden="true">${fletxa}</span>${F.esc(T.inici.estatsMarcador[m.estat])}
-      <span class="muted">· ${F.esc(F.t(T.inici.base, { valor: fmt(m.base) }))}</span></div>
-      ${extra ? `<div class="det muted">${F.esc(extra)}</div>` : ''}</div>`;
   }
 
-  // "Profund 1 h 02 · REM 1 h 40 · Essencial 4 h 10 · Despert 12 min" (si el rellotge ho ha registrat)
+  // "Anit: profund 1 h 31 · REM 1 h 48 · essencial 3 h 07 · despert 11 min · sense fase 1 h 43"
   function fasesSon(diari, dia) {
-    const x = dia && diari[dia];
+    const x = diari[dia];
     if (!x || !(x.sonProfund || x.sonRem || x.sonCore)) return '';
     const h = (v) => (v > 0 ? F.durada(v * 60) : T.app.sense);
     const fases = F.t(T.inici.fasesSon, { p: h(x.sonProfund), r: h(x.sonRem), c: h(x.sonCore), d: x.despert > 0 ? F.durada(x.despert * 60) : '0 min' });
@@ -46,22 +50,75 @@ var VistaInici = (function () {
     return sense > 0.05 ? fases + ' · ' + F.t(T.inici.senseFase, { o: F.durada(sense * 60) }) : fases;
   }
 
-  function targetaRecuperacio(e) {
-    const r = Model.recuperacio(e.dades.diari, e.hui);
-    const dies = [r.vfc.dia, r.fcRepos.dia, r.son.dia, r.freqResp.dia, r.tempCanell.dia].filter(Boolean).sort();
-    const ultim = dies[dies.length - 1];
-    return `<section class="card" aria-labelledby="h-rec">
-      <h2 id="h-rec">${F.esc(T.inici.recuperacio)}${ultim ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultim, e.hui) }))}</span>` : ''}</h2>
-      <div class="marcadors">
-        ${filaMarcador(T.inici.vfc, r.vfc, v => F.num(v) + ' ms')}
-        ${filaMarcador(T.inici.fcRepos, r.fcRepos, v => F.t(T.entreno.lpm, { n: F.num(v) }))}
-        ${filaMarcador(T.inici.son, r.son, v => F.hores(v), fasesSon(e.dades.diari, r.son.dia))}
-        ${filaMarcador(T.inici.freqResp, r.freqResp, v => F.t(T.inici.respMin, { n: F.num(v, 1) }))}
-        ${filaMarcador(T.inici.tempCanell, r.tempCanell, v => F.t(T.inici.graus, { n: F.num(v, 1) }),
-          '', (v, m) => F.t(T.inici.graus, { n: F.signe(v - m.base, 1) }))}
-      </div>
-      ${UI.comEsCalcula(T.inici.explicaRecuperacio)}
+  function filaFactor(f, diari, dia) {
+    const nom = T.inici.factors[f.clau];
+    const efecte = f.z > 0.5 ? 'mes' : f.z < -0.5 ? 'menys' : 'neutre';
+    const amp = Math.min(50, Math.abs(f.contribucio || 0) / 0.6 * 50);
+    const det = f.clau === 'tempCanell' ? fmtFactor(f.clau, f.valor, f) : fmtFactor(f.clau, f.valor) + ' · ' + F.t(T.inici.base, { valor: fmtFactor(f.clau, f.base) });
+    const extra = f.clau === 'son' ? fasesSon(diari, dia) : '';
+    return `<div class="factor">
+      <div class="nom">${F.esc(nom)}</div>
+      <div class="barra" aria-hidden="true">${amp > 0.5 ? `<i class="${f.contribucio > 0 ? 'mes' : 'menys'}" style="width:${amp.toFixed(1)}%"></i>` : ''}</div>
+      <div class="det">${F.esc(det)}</div>
+      <div class="efecte ef-${efecte}">${F.esc(T.inici.efecte[efecte])}</div>
+      ${extra ? `<div class="det fases">${F.esc(extra)}</div>` : ''}
+    </div>`;
+  }
+
+  function detallFatiga(e, d) {
+    if (!d) return '';
+    const cap = `<div class="detall-cap"><b>${F.esc(F.t(T.inici.detallDia, { data: F.dataLlarga(d.dia) }))}</b></div>`;
+    const absents = d.factors.filter(f => !f.disponible).map(f => T.inici.factors[f.clau].replace(/ \(.*\)$/, ''));
+    const nota = absents.length ? `<p class="nota">${F.esc(F.t(T.inici.senseDadesFactors, { llista: absents.join(', ') }))}</p>` : '';
+    if (d.index === null) return cap + `<p class="buit-petit">${F.esc(T.inici.senseIndex)}</p>` + nota;
+    const estat = `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_FATIGA[d.estat]}"></span>${F.esc(T.inici.estatsFatiga[d.estat])}
+      <span class="muted" style="font-weight:400">· ${F.esc(F.t(T.inici.index, { n: F.signe(d.index, 2) }))}</span></div>`;
+    return cap + estat + '<div class="factors">' + d.factors.filter(f => f.disponible).map(f => filaFactor(f, e.dades.diari, d.dia)).join('') + '</div>' + nota;
+  }
+
+  function targetaFatiga(e) {
+    const f = e.fatiga || [];
+    const avui = f[f.length - 1];
+    const diesDiari = Object.keys(e.dades.diari).sort();
+    const ultimDia = diesDiari[diesDiari.length - 1];
+    const avisos = [];
+    if (ultimDia && Model.diesEntre(ultimDia, e.hui) >= 2) avisos.push(F.t(T.inici.dadesAntigues, { data: F.dataSenseDia(ultimDia) }));
+    if (avui && avui.factors.some(x => (x.clau === 'freqResp' || x.clau === 'tempCanell') && x.z >= 2)) avisos.push(T.inici.alertaMalaltia);
+    const cap = avui && avui.index !== null
+      ? `<div class="hero-fatiga"><div class="etiqueta-estat gran"><span class="punt" style="background:${COLOR_FATIGA[avui.estat]}"></span>${F.esc(T.inici.estatsFatiga[avui.estat])}</div>
+         <div class="muted">${F.esc(F.t(T.inici.index, { n: F.signe(avui.index, 2) }))} · ${F.esc(T.inici.llegirIndex)}</div></div>`
+      : `<p class="buit-petit">${F.esc(T.inici.senseIndex)}</p>`;
+    return `<section class="card" aria-labelledby="h-fat">
+      <h2 id="h-fat">${F.esc(T.inici.fatiga)}${ultimDia ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultimDia, e.hui) }))}</span>` : ''}</h2>
+      ${cap}
+      ${avisos.map(a => `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(a)}</div>`).join('')}
+      <div id="g-fatiga" style="margin-top:12px"></div>
+      <p class="nota">${F.esc(T.inici.tocaUnDia)}</p>
+      <div id="detall-fatiga" class="detall-fatiga" aria-live="polite"></div>
+      ${UI.comEsCalcula(T.inici.explicaFatiga)}
     </section>`;
+  }
+
+  function pintarFatiga(e) {
+    const cont = document.getElementById('g-fatiga');
+    if (!cont || !e.fatiga || !e.fatiga.length) return;
+    const f = e.fatiga.slice(-DIES_GRAFIC_FATIGA);
+    const detall = document.getElementById('detall-fatiga');
+    const mostrar = (i) => { detall.innerHTML = detallFatiga(e, f[i]); };
+    G.linies(cont, {
+      etiquetes: f.map(x => x.dia),
+      series: [{ nom: T.inici.fatiga, color: 'var(--ink-2)', valors: f.map(x => x.index) }],
+      format: v => F.signe(v, 2), formatEix: v => F.num(v, 1), formatX: F.dataMinima, alt: 160,
+      ambZero: true, areaDivergent: true, areaInvertida: true, etiquetaDirecta: false,
+      descripcio: T.inici.graficFatiga,
+      tooltip: i => `<b>${F.esc(F.dataCurta(f[i].dia))}</b>` + (f[i].index === null
+        ? `<div>${F.esc(T.app.sense)}</div>`
+        : `<div>${F.esc(T.inici.estatsFatiga[f[i].estat])}: <b>${F.signe(f[i].index, 2)}</b></div>`),
+      alTocar: mostrar,
+    });
+    let i = f.length - 1;
+    while (i > 0 && f[i].index === null) i--;
+    mostrar(i);
   }
 
   function targetaActivitat(e) {
@@ -223,9 +280,10 @@ var VistaInici = (function () {
     const sub = F.esc(F.dataLlarga(e.hui)) + (e.rebut ? ' · ' + F.esc(F.t(T.app.actualitzat, { quan: F.quan(e.rebut) })) : '');
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, boto) + '<main>' +
-      targetaEstat(e) + targetaRecuperacio(e) + targetaActivitat(e) + targetaCarrera(e) + targetaDonut() + targetesGrafics() + targetaDarrers(e) +
+      targetaEstat(e) + targetaFatiga(e) + targetaActivitat(e) + targetaCarrera(e) + targetaDonut() + targetesGrafics() + targetaDarrers(e) +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
+    pintarFatiga(e);
     pintarDonut(e);
     cont.querySelectorAll('[data-periode]').forEach(b => b.addEventListener('click', () => { periodeDonut = b.dataset.periode; pintarDonut(e); }));
   }

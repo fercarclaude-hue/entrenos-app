@@ -72,33 +72,56 @@ var T = {
       "positiva vol dir descansat; entre −10 i −30, càrrega productiva; per davall de −30, risc de fatiga excessiva. " +
       "La ràtio aguda:crònica compara les mitjanes exponencials de 7 i 28 dies (Williams 2017). Pren-la com una orientació: la seua capacitat per a predir lesions és discutida (Impellizzeri 2020).",
 
-    recuperacio: 'Recuperació',
+    fatiga: 'Fatiga i recuperació',
     dadesDe: 'Últimes dades: {data}',
-    vfc: 'VFC (mitjana 7 dies)',
-    fcRepos: 'FC en repòs (mitjana 7 dies)',
-    son: 'Son (nit + migdiades)',
-    fasesSon: 'Profund {p} · REM {r} · Essencial {c} · Despert {d}',
-    senseFase: 'Sense fase (sol ser una migdiada) {o}',
-    freqResp: 'Respiració (anit)',
-    respMin: '{n} resp/min',
-    tempCanell: 'Temperatura del canell (anit)',
-    graus: '{n} °C',
-    respecteBase: '{n} °C respecte a la teua base',
-    base: 'la teua base: {valor}',
-    estatsMarcador: {
-      millor: 'Millor que la teua base',
-      normal: 'Dins del normal',
-      pitjor: 'Pitjor que la teua base',
-      senseDades: 'Sense prou dades',
+    estatsFatiga: {
+      recuperat: 'Ben recuperat',
+      normal: 'Normal per a tu',
+      moderada: 'Fatiga moderada',
+      alta: 'Fatiga alta',
     },
-    explicaRecuperacio:
-      "Cada marcador es compara amb la teua pròpia línia base, no amb valors genèrics. " +
-      "VFC: mitjana dels últims 7 dies del logaritme de l'SDNN del rellotge, comparada amb els 28 dies anteriors; es considera normal dins de ±0,5 desviacions (Plews et al.). " +
-      "FC en repòs: mitjana de 7 dies contra els 28 anteriors; pujar més de mitja desviació és senyal de fatiga o malaltia. " +
-      "Son: tot el que has dormit entre les 12:00 d'ahir i les 12:00 de hui (la nit i les migdiades de la vesprada), " +
-      "contra la mitjana dels 28 dies anteriors. Les fases (profund, REM, essencial) les dona el rellotge per a la nit. " +
-      "Respiració i temperatura del canell: les mesura el rellotge mentre dorms; pujades clares sobre la teua base " +
-      "solen acompanyar fatiga, malaltia o mala recuperació. La temperatura només hi és des de gener de 2026.",
+    index: 'índex {n}',
+    llegirIndex: '0 = el teu normal · per damunt, més fatiga que de costum',
+    graficFatiga: 'Índex de fatiga · 60 dies',
+    detallDia: 'Detall del {data}',
+    tocaUnDia: 'Toca un dia de la gràfica per a veure què hi va influir.',
+    senseIndex: "No hi ha prou dades per a calcular l'índex d'este dia (cal VFC o FC en repòs i almenys el 40 % dels factors).",
+    senseDadesFactors: 'Sense dades: {llista}',
+    dadesAntigues: "Les últimes dades de salut són del {data}. Exporta-les de nou des de l'iPhone i toca Actualitza.",
+    alertaMalaltia:
+      "La respiració o la temperatura del canell d'anit estan clarament per damunt del teu normal. Sol passar quan el cos " +
+      "està lluitant contra alguna cosa (un refredat, estrès, alcohol, calor…). Si et trobes malament, prioritza descansar.",
+    efecte: { mes: 'suma fatiga', menys: 'ajuda a recuperar', neutre: 'dins del normal' },
+    base: 'base {valor}',
+    factors: {
+      vfc: 'VFC (mitjana 7 dies)',
+      carrega: "Càrrega d'entrenament (ATL)",
+      fcRepos: 'FC en repòs (mitjana 7 dies)',
+      son: 'Son (3 nits, amb migdiades)',
+      sonReparador: 'Son profund + REM (3 nits)',
+      passos: "Passos fora d'entrenaments (3 dies)",
+      freqResp: 'Respiració (anit)',
+      tempCanell: 'Temperatura del canell (anit)',
+    },
+    fasesSon: 'Anit: profund {p} · REM {r} · essencial {c} · despert {d}',
+    senseFase: 'sense fase (sol ser una migdiada) {o}',
+    respMin: '{n} resp/min',
+    sobreBase: '{n} °C respecte a la base',
+    trimpDia: '{n} TRIMP/dia',
+    explicaFatiga:
+      "Cada dia, cada factor es compara amb la TEUA línia base, no amb valors genèrics: valor recent contra la mitjana i la " +
+      "variació dels dies anteriors, expressat en desviacions (z). VFC i FC en repòs: mitjana de 7 dies contra els 28 anteriors " +
+      "(Plews et al. 2013; Buchheit 2014). Son i son profund + REM: 3 últimes nits contra les 28 anteriors (Halson 2014; " +
+      "Fullagar et al. 2015); la nit és el que acaba entre les 12:00 del dia anterior i les 12:00, migdiades incloses. " +
+      "Càrrega: la fatiga d'entrenament (ATL, TRIMP de Banister) a l'inici del dia contra els 42 dies anteriors. " +
+      "Passos fora d'entrenaments: 3 dies anteriors contra els 28 d'abans. Respiració i temperatura del canell: anit contra " +
+      "les 28 nits anteriors; pujades clares solen acompanyar malalties (Mishra et al. 2020; Smarr et al. 2020). " +
+      "L'índex és la mitjana ponderada dels factors amb dades: VFC 30 %, càrrega 25 %, FC en repòs 20 %, son 15 %, " +
+      "son profund + REM 5 %, passos 5 %, respiració 2,5 % i temperatura 2,5 %. Cada factor es retalla a ±3 desviacions. " +
+      "Per davall de −0,5: ben recuperat; fins a +0,5: normal; fins a +1: fatiga moderada; més: fatiga alta. " +
+      "Els pesos són una decisió raonada segons la força de l'evidència, no un model validat: per això es mostra la " +
+      "contribució de cada factor. Les fases del son del rellotge són menys fiables que la durada total. Si falten dades, " +
+      "es calcula amb les que hi ha i s'avisa; sense VFC ni FC en repòs no es calcula. És una orientació, no un diagnòstic.",
 
     activitat: 'Activitat diària',
     passosFora: "Passos fora d'entrenaments",

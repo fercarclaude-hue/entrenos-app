@@ -92,7 +92,8 @@ var G = (function () {
     const xs = (i) => m.x0 + (m.x1 - m.x0) * (n === 1 ? 0.5 : i / (n - 1));
 
     if (o.areaDivergent) {
-      // Àrea respecte a zero: blau per damunt (fresc), roig per davall (carregat)
+      // Àrea respecte a zero: blau per damunt (fresc), roig per davall (carregat).
+      // areaInvertida: al revés (per a la fatiga, on per damunt de zero és pitjor).
       const s = o.series[0];
       const id = 'c' + Math.random().toString(36).slice(2, 8);
       const defs = el('defs', {}, m.svg);
@@ -103,8 +104,9 @@ var G = (function () {
       let dA = '';
       s.valors.forEach((v, i) => { if (v !== null) dA += (dA ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + m.y(v).toFixed(1); });
       dA += 'L' + xs(n - 1).toFixed(1) + ' ' + m.y(0) + 'L' + xs(0).toFixed(1) + ' ' + m.y(0) + 'Z';
-      el('path', { d: dA, class: 'g-area-pos', 'clip-path': `url(#${id}d)` }, m.svg);
-      el('path', { d: dA, class: 'g-area-neg', 'clip-path': `url(#${id}b)` }, m.svg);
+      const [dalt, baix] = o.areaInvertida ? ['g-area-neg', 'g-area-pos'] : ['g-area-pos', 'g-area-neg'];
+      el('path', { d: dA, class: dalt, 'clip-path': `url(#${id}d)` }, m.svg);
+      el('path', { d: dA, class: baix, 'clip-path': `url(#${id}b)` }, m.svg);
     }
 
     o.series.forEach(s => {

@@ -108,56 +108,6 @@ var Model = (function () {
     return 'moltCarregat';
   }
 
-  // ---------- marcadors de recuperació contra la línia base pròpia ----------
-  // opcions: finestra (dies de la mitjana actual), base (dies de la línia base, just abans de la finestra),
-  //          ln (usar logaritme, per a la VFC), sentit (+1: més alt és pitjor; −1: més baix és pitjor)
-  function marcador(diari, camp, hui, o) {
-    const finestra = o.finestra || 7, base = o.base || 28;
-    // L'últim dia amb dada (com a molt 3 dies arrere) marca el final de la finestra
-    let fi = null;
-    for (let k = 0; k <= 3; k++) {
-      const dia = sumarDies(hui, -k);
-      if (diari[dia] && diari[dia][camp] !== null && diari[dia][camp] !== undefined) { fi = dia; break; }
-    }
-    if (!fi) return { estat: 'senseDades' };
-    const valors = (ini, fin) => {
-      const a = [];
-      for (let dia = ini; dia <= fin; dia = sumarDies(dia, 1)) {
-        const v = diari[dia] ? diari[dia][camp] : null;
-        if (v !== null && v !== undefined && v > 0) a.push(o.ln ? Math.log(v) : v);
-      }
-      return a;
-    };
-    const ini = sumarDies(fi, -(finestra - 1));
-    const actuals = valors(ini, fi);
-    const bases = valors(sumarDies(ini, -base), sumarDies(ini, -1));
-    const minActual = Math.min(finestra, 3);
-    if (actuals.length < minActual || bases.length < Math.min(10, base)) {
-      return { estat: 'senseDades', dia: fi };
-    }
-    const v = mitjana(actuals), m = mitjana(bases), sd = desviacio(bases);
-    const z = sd > 0 ? (v - m) / sd : 0;
-    const dolent = z * (o.sentit || 1);
-    return {
-      dia: fi,
-      valor: o.ln ? Math.exp(v) : v,
-      base: o.ln ? Math.exp(m) : m,
-      z: z,
-      estat: dolent > 0.5 ? 'pitjor' : dolent < -0.5 ? 'millor' : 'normal',
-      n: actuals.length,
-    };
-  }
-
-  function recuperacio(diari, hui) {
-    return {
-      vfc: marcador(diari, 'vfc', hui, { finestra: 7, base: 28, ln: true, sentit: -1 }),
-      fcRepos: marcador(diari, 'fcRepos', hui, { finestra: 7, base: 28, sentit: +1 }),
-      son: marcador(diari, 'son', hui, { finestra: 1, base: 28, sentit: -1 }),
-      freqResp: marcador(diari, 'freqResp', hui, { finestra: 1, base: 28, sentit: +1 }),
-      tempCanell: marcador(diari, 'tempCanell', hui, { finestra: 1, base: 28, sentit: +1 }),
-    };
-  }
-
   // ---------- activitat fora dels entrenaments (últim dia complet amb dades) ----------
   // Cada valor es compara amb la mitjana dels 28 dies anteriors (calen ≥ 10 dies amb dada).
   function activitat(diari, hui) {
@@ -195,6 +145,78 @@ var Model = (function () {
     return llista;
   }
 
+  // ---------- índex integral de fatiga ----------
+  // Cada factor es compara amb la línia base PRÒPIA: z = (valor recent − mitjana base) / desviació base,
+  // amb el signe girat perquè positiu = més fatiga, i retallat a ±3. L'índex del dia és la mitjana
+  // ponderada dels factors amb dades. Pesos: decisió raonada segons l'evidència (VFC i càrrega, la més
+  // sòlida; passos, respiració i temperatura, la més feble), no un model validat: per això es mostra cada factor.
+  //   finestra: dies del valor recent (acaba el dia D menys 'desfas'); base: dies de la línia base just abans;
+  //   minSd: desviació mínima perquè un període molt estable no exagere les diferències.
+  const FACTORS_FATIGA = [
+    { clau: 'vfc', pes: 0.30, sentit: -1, finestra: 7, base: 28, ln: true, minSd: 0.05, camp: x => x.vfc },
+    { clau: 'carrega', pes: 0.25, sentit: +1, finestra: 1, base: 42, minSd: 5 },
+    { clau: 'fcRepos', pes: 0.20, sentit: +1, finestra: 7, base: 28, minSd: 1, camp: x => x.fcRepos },
+    { clau: 'son', pes: 0.15, sentit: -1, finestra: 3, base: 28, minSd: 0.25, camp: x => x.son },
+    { clau: 'sonReparador', pes: 0.05, sentit: -1, finestra: 3, base: 28, minSd: 0.15,
+      camp: x => (x.sonProfund !== null || x.sonRem !== null ? (x.sonProfund || 0) + (x.sonRem || 0) : null) },
+    // els passos de hui encara no estan complets: compten els 3 dies anteriors
+    { clau: 'passos', pes: 0.05, sentit: +1, finestra: 3, base: 28, desfas: 1, minSd: 1000, camp: x => x.passosFora },
+    { clau: 'freqResp', pes: 0.025, sentit: +1, finestra: 1, base: 28, minSd: 0.3, camp: x => x.freqResp },
+    { clau: 'tempCanell', pes: 0.025, sentit: +1, finestra: 1, base: 28, minSd: 0.15, camp: x => x.tempCanell },
+  ];
+  const ESSENCIALS = ['vfc', 'fcRepos']; // sense cap d'estos dos no es calcula l'índex
+
+  function estatFatiga(index) {
+    if (index === null || index === undefined) return null;
+    if (index < -0.5) return 'recuperat';
+    if (index <= 0.5) return 'normal';
+    if (index <= 1) return 'moderada';
+    return 'alta';
+  }
+
+  // serie: la de serieCarrega (per a la càrrega: ATL a l'inici del dia). Torna un element per dia.
+  function fatiga(diari, serie, fins, nDies) {
+    const atl = {};
+    serie.forEach(s => { atl[s.dia] = s.atl0; });
+    const llegir = (f, dia) => {
+      if (f.clau === 'carrega') return atl[dia] === undefined ? null : atl[dia];
+      const x = diari[dia];
+      const v = x ? f.camp(x) : null;
+      return v === null || v === undefined || !(v > 0) ? null : (f.ln ? Math.log(v) : v);
+    };
+    const valors = (f, ini, fi) => {
+      const a = [];
+      for (let d = ini; d <= fi; d = sumarDies(d, 1)) { const v = llegir(f, d); if (v !== null) a.push(v); }
+      return a;
+    };
+    const out = [];
+    for (let k = nDies - 1; k >= 0; k--) {
+      const dia = sumarDies(fins, -k);
+      const factors = FACTORS_FATIGA.map(f => {
+        const fi = sumarDies(dia, -(f.desfas || 0));
+        const ini = sumarDies(fi, -(f.finestra - 1));
+        const actuals = valors(f, ini, fi);
+        const bases = valors(f, sumarDies(ini, -f.base), sumarDies(ini, -1));
+        const r = { clau: f.clau, pes: f.pes, valor: null, base: null, z: null, disponible: false };
+        if (actuals.length < Math.max(1, Math.ceil(f.finestra / 2)) || bases.length < Math.min(10, f.base)) return r;
+        const v = mitjana(actuals), m = mitjana(bases);
+        const sd = Math.max(desviacio(bases), f.clau === 'carrega' ? Math.max(f.minSd, 0.1 * m) : f.minSd);
+        r.valor = f.ln ? Math.exp(v) : v;
+        r.base = f.ln ? Math.exp(m) : m;
+        r.z = Math.max(-3, Math.min(3, f.sentit * (v - m) / sd));
+        r.disponible = true;
+        return r;
+      });
+      const disp = factors.filter(f => f.disponible);
+      const pesTotal = disp.reduce((s, f) => s + f.pes, 0);
+      const valid = disp.some(f => ESSENCIALS.indexOf(f.clau) >= 0) && pesTotal >= 0.4;
+      const index = valid ? disp.reduce((s, f) => s + f.pes * f.z, 0) / pesTotal : null;
+      factors.forEach(f => { f.contribucio = valid && f.disponible ? f.pes * f.z / pesTotal : null; });
+      out.push({ dia, index, estat: estatFatiga(index), cobertura: pesTotal, factors });
+    }
+    return out;
+  }
+
   // ---------- repartiment de la càrrega per tipus d'esport ----------
   // periode: '7' | '28' (dies, hui inclòs) | 'mes' (des de l'1 del mes)
   function iniciPeriode(periode, hui) {
@@ -216,7 +238,7 @@ var Model = (function () {
     return c ? Object.assign({ dies: diesEntre(hui, c.dia) }, c) : null;
   }
 
-  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment,
-           marcador, recuperacio, setmanes, proximaCarrera };
+  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment, fatiga, estatFatiga,
+           setmanes, proximaCarrera };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

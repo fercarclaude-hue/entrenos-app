@@ -6,7 +6,7 @@ var App = (function () {
   const CADA_MS = 8000, MAX_SYNC_MS = 10 * 60 * 1000, REFRESC_MS = 5 * 60 * 1000;
 
   // Estat que reben les vistes
-  const e = { dades: null, rebut: null, hui: null, serie: [], sincronitzant: false, errorCarrega: null };
+  const e = { dades: null, rebut: null, hui: null, serie: [], fatiga: [], sincronitzant: false, errorCarrega: null };
   let paquet = null, vistaActual = null, bandes = [], carregant = false, darrerIntent = 0;
 
   const $ = (sel) => document.querySelector(sel);
@@ -20,6 +20,7 @@ var App = (function () {
     e.rebut = p.rebut;
     e.hui = Model.diaLocal(new Date());
     e.serie = Model.serieCarrega(e.dades.entrenos, e.dades.params, e.hui);
+    e.fatiga = Model.fatiga(e.dades.diari, e.serie, e.hui, 90);
     e.errorCarrega = null;
   }
 
