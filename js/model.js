@@ -195,12 +195,28 @@ var Model = (function () {
     return llista;
   }
 
+  // ---------- repartiment de la càrrega per tipus d'esport ----------
+  // periode: '7' | '28' (dies, hui inclòs) | 'mes' (des de l'1 del mes)
+  function iniciPeriode(periode, hui) {
+    return periode === 'mes' ? hui.slice(0, 8) + '01' : sumarDies(hui, -(Number(periode) - 1));
+  }
+  function repartiment(entrenos, desde, fins) {
+    const o = {};
+    entrenos.forEach(e => {
+      if (e.dia < desde || e.dia > fins || !(e.trimp > 0)) return;
+      const x = (o[e.tipus] = o[e.tipus] || { trimp: 0, sessions: 0, min: 0, estimat: false });
+      x.trimp += e.trimp; x.sessions++; x.min += e.durada || 0;
+      if (e.estimat) x.estimat = true;
+    });
+    return o;
+  }
+
   function proximaCarrera(carreres, hui) {
     const c = carreres.find(x => x.dia >= hui);
     return c ? Object.assign({ dies: diesEntre(hui, c.dia) }, c) : null;
   }
 
-  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat,
+  return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment,
            marcador, recuperacio, setmanes, proximaCarrera };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

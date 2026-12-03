@@ -191,6 +191,61 @@ var G = (function () {
     }, () => { tip.hidden = true; marca.setAttribute('visibility', 'hidden'); });
   }
 
+  // ---- Donut ----
+  // o: {segments:[{nom, color, valor, estimat, detall}], total, format, unitat, etiquetaTotal, descripcio}
+  // Es toca un sector o una fila de la llegenda per a veure'n el detall al centre; es torna a tocar per a llevar-lo.
+  function arc(c, r, ri, a0, a1) {
+    const p = (rad, a) => (c + rad * Math.cos(a)).toFixed(2) + ' ' + (c + rad * Math.sin(a)).toFixed(2);
+    if (a1 - a0 >= 2 * Math.PI - 1e-6) { // anell sencer
+      return `M${c + r} ${c}A${r} ${r} 0 1 1 ${c - r} ${c}A${r} ${r} 0 1 1 ${c + r} ${c}Z` +
+             `M${c + ri} ${c}A${ri} ${ri} 0 1 0 ${c - ri} ${c}A${ri} ${ri} 0 1 0 ${c + ri} ${c}Z`;
+    }
+    const gran = a1 - a0 > Math.PI ? 1 : 0;
+    return `M${p(r, a0)}A${r} ${r} 0 ${gran} 1 ${p(r, a1)}L${p(ri, a1)}A${ri} ${ri} 0 ${gran} 0 ${p(ri, a0)}Z`;
+  }
+  function donut(cont, o) {
+    cont.innerHTML = '';
+    const fmt = o.format || String;
+    const pct = (v) => F.num(100 * v / o.total) + ' %';
+    const wrap = document.createElement('div');
+    wrap.className = 'donut';
+    wrap.innerHTML = '<div class="donut-fig"><div class="donut-centre" aria-live="polite"></div></div><ul class="d-llegenda"></ul>';
+    cont.appendChild(wrap);
+    const fig = wrap.firstChild, centre = fig.firstChild, llista = wrap.lastChild;
+    const svg = el('svg', { viewBox: '0 0 200 200', role: 'img', 'aria-label': o.descripcio || '' });
+    fig.insertBefore(svg, centre);
+    let a0 = -Math.PI / 2, sel = -1;
+    const sectors = o.segments.map((s, i) => {
+      const a1 = a0 + 2 * Math.PI * s.valor / o.total;
+      const p = el('path', { d: arc(100, 96, 66, a0, a1), class: 'd-seg', style: `fill:${s.color}`, 'fill-rule': 'evenodd' }, svg);
+      a0 = a1;
+      p.addEventListener('click', () => triar(i));
+      return p;
+    });
+    llista.innerHTML = o.segments.map((s, i) => `<li><button type="button" data-i="${i}" aria-pressed="false">
+      <i style="background:${s.color}"></i><span class="n">${F.esc(s.nom)}${s.estimat ? '*' : ''}</span>
+      <span class="v">${F.esc(fmt(s.valor))}</span><span class="p">${pct(s.valor)}</span></button></li>`).join('');
+    const botons = llista.querySelectorAll('button');
+    botons.forEach(b => b.addEventListener('click', () => triar(Number(b.dataset.i))));
+    function pintarCentre() {
+      if (sel < 0) {
+        centre.innerHTML = `<div class="v">${F.esc(fmt(o.total))}</div><div class="l">${F.esc(o.etiquetaTotal || '')}</div>`;
+      } else {
+        const s = o.segments[sel];
+        centre.innerHTML = `<div class="l">${F.esc(s.nom)}</div><div class="v">${pct(s.valor)}</div>
+          <div class="l">${F.esc(fmt(s.valor))} ${F.esc(o.unitat || '')}</div>${s.detall ? `<div class="l">${F.esc(s.detall)}</div>` : ''}`;
+      }
+    }
+    function triar(i) {
+      sel = sel === i ? -1 : i;
+      wrap.classList.toggle('sel', sel >= 0);
+      sectors.forEach((p, k) => p.classList.toggle('actiu', k === sel));
+      botons.forEach((b, k) => b.setAttribute('aria-pressed', String(k === sel)));
+      pintarCentre();
+    }
+    pintarCentre();
+  }
+
   // Llegenda (HTML) per a sèries: [{nom, color}]
   function llegenda(items) {
     return '<div class="g-llegenda">' + items.map(it =>
@@ -204,5 +259,5 @@ var G = (function () {
     });
   });
 
-  return { linies, barresApilades, llegenda };
+  return { linies, barresApilades, donut, llegenda };
 })();

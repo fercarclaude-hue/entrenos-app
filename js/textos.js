@@ -114,6 +114,20 @@ var T = {
     proximaCarrera: 'Pròxima carrera',
     falten: { hui: 'És hui!', dema: 'És demà', n: 'Falten {n} dies' },
 
+    donut: 'Càrrega per esport',
+    periode: 'Període',
+    periodes: { '7': '7 dies', '28': '28 dies', mes: 'Este mes' },
+    desDe: 'Des del {data}',
+    desDeL: "Des de l'{data}", // davant d'1 i 11
+    totalTrimp: 'TRIMP en total',
+    donutBuit: 'Cap entrenament en este període.',
+    donutEstimat: '* Inclou càrrega estimada (sense FC).',
+    donutDetall: '{sessions} · {temps}',
+    explicaDonut:
+      "Suma del TRIMP de cada esport en el període triat (hui inclòs). Els esports que no arriben al 5 % del total " +
+      "s'agrupen en «Altres». El bàsquet i el futbol es registren sense FC: la seua càrrega s'estima per durada " +
+      "({f} TRIMP per minut), així que compara'ls amb prudència. Toca un sector o una fila per a veure'n el detall.",
+
     graficCarrega: 'Forma i fatiga · 90 dies',
     graficTsb: 'Frescor (TSB) · 90 dies',
     graficSetmanal: 'Càrrega setmanal · 12 setmanes',

@@ -96,6 +96,68 @@ var VistaInici = (function () {
     </section>`;
   }
 
+  // ---------- donut: càrrega per esport ----------
+  const LLINDAR_ALTRES = 0.05;
+  let periodeDonut = '28';
+
+  function targetaDonut() {
+    return `<section class="card" aria-labelledby="h-donut"><h2 id="h-donut">${F.esc(T.inici.donut)}</h2>
+      <div class="xips" role="group" aria-label="${F.esc(T.inici.periode)}">
+        ${Object.keys(T.inici.periodes).map(p => `<button class="xip" type="button" data-periode="${p}" aria-pressed="${p === periodeDonut}">${F.esc(T.inici.periodes[p])}</button>`).join('')}
+      </div>
+      <div id="g-donut"></div>${UI.comEsCalcula('')}</section>`;
+  }
+
+  function pintarDonut(e) {
+    const cont = document.getElementById('g-donut');
+    if (!cont) return;
+    const card = cont.closest('.card');
+    const p = card.querySelector('details.com p');
+    if (p) p.textContent = F.t(T.inici.explicaDonut, { f: F.num(e.dades.params.trimp_min_sin_fc || 1.2, 1) });
+    card.querySelectorAll('.xip').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.periode === periodeDonut)));
+    const desde = Model.iniciPeriode(periodeDonut, e.hui);
+    const perTipus = Model.repartiment(e.dades.entrenos, desde, e.hui);
+    // Per grup de color; els grups menuts (i els esports sense grup) van a «Altres»
+    const grups = {};
+    Object.keys(perTipus).forEach(t => {
+      const k = Esports.grup(t), x = perTipus[t];
+      const g = (grups[k] = grups[k] || { trimp: 0, sessions: 0, min: 0, estimat: false, noms: [] });
+      g.trimp += x.trimp; g.sessions += x.sessions; g.min += x.min; g.estimat = g.estimat || x.estimat;
+      g.noms.push(Esports.info(t).nom);
+    });
+    const total = Object.values(grups).reduce((s, g) => s + g.trimp, 0);
+    if (!(total > 0)) { cont.innerHTML = `<p class="buit-petit" style="margin-top:12px">${F.esc(T.inici.donutBuit)}</p>`; return; }
+    const segments = [], altres = { trimp: 0, sessions: 0, min: 0, estimat: false, noms: [] };
+    // Només s'agrupa si hi ha almenys dos esports menuts (agrupar-ne un de sol no simplifica res)
+    const menuts = Object.keys(grups).filter(k => k === 'altres' || grups[k].trimp / total < LLINDAR_ALTRES);
+    const agrupar = (k) => k === 'altres' || (menuts.length >= 2 && menuts.indexOf(k) >= 0);
+    Esports.GRUPS.forEach(k => {
+      const g = grups[k];
+      if (!g) return;
+      if (agrupar(k)) {
+        altres.trimp += g.trimp; altres.sessions += g.sessions; altres.min += g.min; altres.estimat = altres.estimat || g.estimat;
+        altres.noms.push(k === 'altres' ? g.noms.join(', ') : Esports.infoGrup(k).nom);
+      } else {
+        segments.push(Object.assign({ nom: Esports.infoGrup(k).nom, color: Esports.infoGrup(k).color }, g));
+      }
+    });
+    if (altres.trimp > 0) {
+      segments.push(Object.assign({}, altres, { nom: T.grups.altres + ' (' + altres.noms.join(', ') + ')', color: Esports.infoGrup('altres').color }));
+    }
+    segments.forEach(s => {
+      s.valor = s.trimp;
+      s.detall = F.t(T.inici.donutDetall, { sessions: F.plural(T.calendari.sessions, s.sessions), temps: F.durada(s.min) });
+    });
+    G.donut(cont, {
+      segments, total, format: v => F.num(v), unitat: 'TRIMP', etiquetaTotal: T.inici.totalTrimp,
+      descripcio: T.inici.donut + ': ' + segments.map(s => s.nom + ' ' + Math.round(100 * s.valor / total) + ' %').join(', '),
+    });
+    const dia1 = /^(1|11)$/.test(String(Number(desde.slice(8))));
+    const nota = [F.t(dia1 ? T.inici.desDeL : T.inici.desDe, { data: F.dataSenseDia(desde) })];
+    if (segments.some(s => s.estimat)) nota.push(T.inici.donutEstimat);
+    cont.insertAdjacentHTML('beforeend', `<p class="nota">${F.esc(nota.join(' · '))}</p>`);
+  }
+
   function targetesGrafics() {
     return `<section class="card" aria-labelledby="h-g1"><h2 id="h-g1">${F.esc(T.inici.graficCarrega)}</h2>
         <div id="ll-carrega"></div><div id="g-carrega"></div></section>
@@ -161,9 +223,11 @@ var VistaInici = (function () {
     const sub = F.esc(F.dataLlarga(e.hui)) + (e.rebut ? ' · ' + F.esc(F.t(T.app.actualitzat, { quan: F.quan(e.rebut) })) : '');
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, boto) + '<main>' +
-      targetaEstat(e) + targetaRecuperacio(e) + targetaActivitat(e) + targetaCarrera(e) + targetesGrafics() + targetaDarrers(e) +
+      targetaEstat(e) + targetaRecuperacio(e) + targetaActivitat(e) + targetaCarrera(e) + targetaDonut() + targetesGrafics() + targetaDarrers(e) +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
+    pintarDonut(e);
+    cont.querySelectorAll('[data-periode]').forEach(b => b.addEventListener('click', () => { periodeDonut = b.dataset.periode; pintarDonut(e); }));
   }
 
   return { render };
