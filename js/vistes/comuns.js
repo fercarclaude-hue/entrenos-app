@@ -9,6 +9,8 @@ var UI = (function () {
     xat: s('<path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20.5l1.4-4.6A7.5 7.5 0 1 1 20 12.5Z"/>'),
     actualitza: s('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>'),
     afegir: s('<path d="M12 5v14M5 12h14"/>'),
+    envia: s('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>'),
+    nova: s('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
   };
 
   function cap(titol, sub, accioHtml) {

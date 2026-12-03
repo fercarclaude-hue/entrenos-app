@@ -1,4 +1,4 @@
-// Pestanyes Carreres (llista, afegir, editar i esborrar) i Xat (pròximament). El Calendari és a calendari.js.
+// Pestanya Carreres (llista, afegir, editar i esborrar). El Calendari és a calendari.js i el Xat a xat.js.
 var VistaCarreres = (function () {
   const TC = T.carreres;
   let estat = null; // l'últim estat rebut (per a obrir el formulari amb les dades del moment)
@@ -149,12 +149,5 @@ var VistaCarreres = (function () {
     }
   }
 
-  return { render };
-})();
-
-var VistaXat = (function () {
-  function render(cont) {
-    cont.innerHTML = UI.cap(T.xat.titol) + '<main>' + UI.buit('💬', T.xat.proximament) + '</main>';
-  }
   return { render };
 })();

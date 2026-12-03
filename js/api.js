@@ -47,7 +47,11 @@ var Api = (function () {
     }
     let j;
     try { j = await r.json(); } catch (e) { throw new ErrorApi('resposta no vàlida (HTTP ' + r.status + ')', 'servidor'); }
-    if (!j.ok) throw new ErrorApi(j.error || 'error', j.codi === 401 ? 'clau' : 'servidor');
+    if (!j.ok) {
+      const err = new ErrorApi(j.error || 'error', j.codi === 401 ? 'clau' : 'servidor');
+      err.detall = j.detall || '';
+      throw err;
+    }
     return j;
   }
 

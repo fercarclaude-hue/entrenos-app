@@ -299,7 +299,55 @@ var T = {
 
   xat: {
     titol: 'Xat',
-    proximament: 'Prompte podràs preguntar coses sobre les teues dades: càrrega, fatiga, son, carreres…',
+    sub: 'Amb Google Gemini · respon amb les teues dades',
+    nova: 'Nova conversa',
+    confirmaNova: 'Vols començar una conversa nova? Esta es perdrà.',
+    intro: "Pregunta'm sobre els teus entrenaments, la fatiga, el son o les carreres. Només responc amb les dades de l'app; si no tinc una dada, t'ho diré.",
+    suggerides: [
+      'Com estic de fatiga hui?',
+      'Què em toca entrenar demà?',
+      'Com arribe a la pròxima carrera?',
+      'Com he dormit esta setmana?',
+      'Per què el meu TSB és negatiu?',
+    ],
+    preguntesSuggerides: 'Preguntes suggerides',
+    placeholder: 'Escriu una pregunta…',
+    envia: 'Envia',
+    escrivint: 'escrivint…',
+    tu: 'Tu',
+    assistent: 'Assistent',
+    tornaAProvar: 'Torna-ho a provar',
+    tornaAComprovar: 'Ja ho he fet: torna-ho a comprovar',
+    comprovant: 'Comprovant…',
+    privacitat: {
+      titol: 'Abans de començar',
+      text: "Per a respondre, l'app envia a Google Gemini la teua pregunta i un resum de les teues dades d'entrenament i de salut " +
+        "(càrrega, fatiga, son, FC, carreres…), sense el teu nom ni el correu. Com que es fa servir el pla gratuït, Google pot " +
+        'guardar eixe contingut, usar-lo per a millorar els seus productes i que el revisen persones.',
+      accepta: "D'acord, vull usar el xat",
+    },
+    activar: {
+      titol: 'El xat encara no està activat',
+      intro: "Falta la clau gratuïta de Gemini al servidor. Només cal fer-ho una vegada (millor des de l'ordinador):",
+      passos: [
+        'Entra a aistudio.google.com/apikey amb el teu compte de Google i toca «Create API key».',
+        'Copia la clau (no la compartisques amb ningú).',
+        "Obri el teu projecte a script.google.com → ⚙️ Configuració del projecte → Propietats del script → «Afig una propietat».",
+        'Nom: GEMINI_API_KEY · Valor: la clau. Desa.',
+        'Torna ací i toca el botó de baix.',
+      ],
+    },
+    errors: {
+      xat_sense_clau: "El xat encara no està activat: falta la clau de Gemini al servidor.",
+      xat_clau_invalida: 'La clau de Gemini no és vàlida o no té permís. Revisa-la a les Propietats del script (GEMINI_API_KEY).',
+      xat_limit: "Gemini ha arribat al límit del pla gratuït. Torna-ho a provar d'ací a un minut (o demà, si és el límit del dia).",
+      xat_limit_diari: "Has arribat al límit de missatges d'avui que té l'app. Demà més!",
+      xat_buida: "Gemini no ha donat cap resposta. Prova a preguntar-ho d'una altra manera.",
+      xat_servei: "Gemini no respon ara mateix. Torna-ho a provar d'ací a un moment.",
+      xat_peticio: "No s'ha pogut enviar la pregunta.",
+      xarxa: 'Sense connexió: el xat necessita internet.',
+      generic: "No s'ha pogut obtindre resposta: {msg}",
+    },
   },
 
   entreno: {
