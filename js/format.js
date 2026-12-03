@@ -79,6 +79,12 @@ var F = (function () {
     const s = Math.round(minKm * 60);
     return t(T.entreno.perKm, { r: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') });
   }
+  // 6390 (s) -> "1:46:30"; 2700 -> "45:00"
+  function temps(seg) {
+    if (!(seg > 0)) return T.app.sense;
+    const s = Math.round(seg), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x;
+  }
   function hores(h) {
     if (!(h > 0)) return T.app.sense;
     const m = Math.round(h * 60);
@@ -98,6 +104,6 @@ var F = (function () {
       .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
   return { num, fix, signe, t, plural, dataLlarga, dataSenseDia, dataCurta, dataMinima, diaRelatiu, quan,
-           durada, ritme, hores, esc, aLes, rangSetmana };
+           durada, ritme, temps, hores, esc, aLes, rangSetmana };
 })();
 if (typeof module !== 'undefined') module.exports = F;

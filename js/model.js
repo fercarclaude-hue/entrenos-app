@@ -65,8 +65,10 @@ var Model = (function () {
     const carreres = objectes(raw.carreres)
       .filter(c => c.fecha)
       .map(c => ({
+        id: String(c.id || ''), // buit en dades antigues o de prova: llavors no es pot editar
         nom: String(c.nombre || ''), dia: String(c.fecha).slice(0, 10), dist: num(c.distancia_km),
         objectiu: String(c.objetivo || ''), prioritat: String(c.prioridad || ''), marca: String(c.marca_anterior || ''),
+        lloc: String(c.lugar || ''), notes: String(c.notas || ''),
       }))
       .sort((a, b) => (a.dia < b.dia ? -1 : 1));
 
@@ -233,12 +235,47 @@ var Model = (function () {
     return o;
   }
 
+  // ---------- objectiu de temps d'una carrera ----------
+  // Llig el primer temps d'un text lliure: "1:45:00", "1h46:30", "1h46", "1 h 45 min", "45:00", "45'", "45 min".
+  // "a:b" és ambigu (1:45 = 1 h 45 min; 45:00 = 45 min): es tria el que dona un ritme de cursa possible.
+  // Torna segons, o null si no hi ha cap temps o el ritme que en resultaria no té sentit.
+  const RITME_MIN_S = 150, RITME_MAX_S = 900; // 2:30 a 15:00 /km
+  function tempsObjectiu(text, distKm) {
+    const s = String(text || '').toLowerCase();
+    const m = s.match(/(\d{1,2})\s*h\s*(\d{1,2})?(?:\s*[:'’]\s*(\d{1,2}))?|(\d{1,2}):(\d{2})(?::(\d{2}))?|(\d{1,3})\s*(?:min\b|['’])/);
+    if (!m) return null;
+    const possible = (seg) => !(distKm > 0) || (seg / distKm >= RITME_MIN_S && seg / distKm <= RITME_MAX_S);
+    let seg;
+    if (m[1] !== undefined) seg = (+m[1]) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));
+    else if (m[6] !== undefined) seg = (+m[4]) * 3600 + (+m[5]) * 60 + (+m[6]);
+    else if (m[4] !== undefined) {
+      const a = +m[4], b = +m[5];
+      if (b >= 60) return null;
+      const comHores = a * 3600 + b * 60, comMinuts = a * 60 + b;
+      seg = a < 10 && possible(comHores) ? comHores : comMinuts;
+    } else seg = (+m[7]) * 60;
+    if (!(seg > 0) || !possible(seg)) return null;
+    return seg;
+  }
+  // min/km necessaris per a l'objectiu, o null
+  function ritmeNecessari(c) {
+    if (!(c.dist > 0)) return null;
+    const seg = tempsObjectiu(c.objectiu, c.dist);
+    return seg ? seg / 60 / c.dist : null;
+  }
+  // Entrenament de carrera a peu del dia de la carrera que sembla la carrera (≥ 90 % de la distància)
+  function resultatCarrera(c, entrenos) {
+    if (!(c.dist > 0)) return null;
+    const fets = entrenos.filter(e => e.dia === c.dia && e.tipus === 'Running' && e.dist >= c.dist * 0.9);
+    return fets.length ? fets.reduce((a, b) => (b.dist > a.dist ? b : a)) : null;
+  }
+
   function proximaCarrera(carreres, hui) {
     const c = carreres.find(x => x.dia >= hui);
     return c ? Object.assign({ dies: diesEntre(hui, c.dia) }, c) : null;
   }
 
   return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment, fatiga, estatFatiga,
-           setmanes, proximaCarrera };
+           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

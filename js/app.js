@@ -49,6 +49,17 @@ var App = (function () {
                  accio: { text: T.app.tornaAProvar, fn: carregar } });
   }
 
+  // Una acció de l'app ha canviat una taula al servidor (que torna la taula nova): es canvia
+  // també ací, sense tornar a baixar-ho tot.
+  function substituirTaula(clau, taula) {
+    if (!paquet || !taula) return;
+    paquet.dades[clau] = taula;
+    Api.desarPaquet(paquet);
+    aplicar(paquet);
+    render();
+  }
+  function avisar(text) { posarBanda({ id: 'accio', tipus: 'ok', auto: 4000, text }); }
+
   // ---------- bandes (avisos a sobre de la barra de pestanyes) ----------
   function posarBanda(b) {
     bandes = bandes.filter(x => x.id !== b.id).concat([b]);
@@ -221,7 +232,7 @@ var App = (function () {
     carregar();
   }
 
-  return { iniciar };
+  return { iniciar, substituirTaula, avisar, errorApi: gestionarError };
 })();
 
 App.iniciar();

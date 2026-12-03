@@ -61,6 +61,10 @@ var Api = (function () {
     return paquet;
   }
   async function dadesNoves() { return desarDades(await cridar('dades')); }
+  // Després d'un canvi fet des de l'app (p. ej. una carrera nova): es guarda el paquet modificat
+  function desarPaquet(p) {
+    try { localStorage.setItem(CLAU_DADES, JSON.stringify(p)); } catch (e) { /* sense espai: es continua */ }
+  }
 
-  return { local, config, desarConfig, oblidar, llegirCodi, cridar, dadesGuardades, desarDades, dadesNoves, ErrorApi };
+  return { local, config, desarConfig, oblidar, llegirCodi, cridar, dadesGuardades, desarDades, desarPaquet, dadesNoves, ErrorApi };
 })();

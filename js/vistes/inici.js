@@ -142,13 +142,15 @@ var VistaInici = (function () {
     const c = Model.proximaCarrera(e.dades.carreres, e.hui);
     if (!c) return '';
     const falta = c.dies === 0 ? T.inici.falten.hui : c.dies === 1 ? T.inici.falten.dema : F.t(T.inici.falten.n, { n: c.dies });
-    const det = [F.dataLlarga(c.dia), c.dist ? F.num(c.dist, 1) + ' km' : ''].filter(Boolean).join(' · ');
+    const det = [F.dataLlarga(c.dia), c.dist ? F.num(c.dist, 1) + ' km' : '', c.lloc].filter(Boolean).join(' · ');
+    const ritme = Model.ritmeNecessari(c);
     return `<section class="card" aria-labelledby="h-car">
       <h2 id="h-car">${F.esc(T.inici.proximaCarrera)}</h2>
       <a class="carrera" href="#carreres" style="text-decoration:none;color:inherit" aria-label="${F.esc(c.nom + ', ' + falta)}">
         <div class="compte"><div class="n">${c.dies}</div><div class="u">${c.dies === 1 ? 'dia' : 'dies'}</div></div>
         <div><div class="nom">${F.esc(c.nom)}</div><div class="muted">${F.esc(det)}</div>
-        ${c.objectiu ? `<div class="muted">${F.esc(F.t(T.carreres.objectiu, { obj: c.objectiu }))}</div>` : ''}</div>
+        ${c.objectiu ? `<div class="muted">${F.esc(F.t(T.carreres.objectiu, { obj: c.objectiu }))}</div>` : ''}
+        ${ritme ? `<div class="ritme-obj">${F.esc(F.t(T.carreres.ritmeNecessariVal, { r: F.ritme(ritme) }))}</div>` : ''}</div>
       </a>
     </section>`;
   }

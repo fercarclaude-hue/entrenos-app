@@ -8,6 +8,7 @@ var UI = (function () {
     carreres: s('<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>'),
     xat: s('<path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20.5l1.4-4.6A7.5 7.5 0 1 1 20 12.5Z"/>'),
     actualitza: s('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>'),
+    afegir: s('<path d="M12 5v14M5 12h14"/>'),
   };
 
   function cap(titol, sub, accioHtml) {
@@ -45,5 +46,64 @@ var UI = (function () {
     return `<details class="com"><summary>${F.esc(T.app.comEsCalcula)}</summary><p>${F.esc(text)}</p></details>`;
   }
 
-  return { ICONES, cap, esquelet, buit, filaEntreno, comEsCalcula };
+  // Formulari a pantalla completa en un <dialog>. Va fora de #vista perquè no es perda el que s'ha
+  // escrit si la vista es torna a pintar (p. ej. quan arriben dades noves).
+  //   o.titol, o.cos (HTML dels camps), o.enDesar(form, ctl) async, o.esborrar { text, enEsborrar(ctl) async }
+  //   ctl: { error(text), tancar() }
+  function formulari(o) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'dialeg';
+    dlg.setAttribute('aria-labelledby', 'dlg-titol');
+    dlg.innerHTML = `<form novalidate>
+      <header class="dlg-cap">
+        <button type="button" class="btn text" data-cancela>${F.esc(T.app.cancela)}</button>
+        <h2 id="dlg-titol">${F.esc(o.titol)}</h2><span></span>
+      </header>
+      <div class="dlg-cos">${o.cos}
+        <p class="error" role="alert" data-error></p>
+        <button class="btn ample" type="submit" data-desa>${F.esc(T.app.desa)}</button>
+        ${o.esborrar ? `<button class="btn text perill ample" type="button" data-esborra>${F.esc(o.esborrar.text)}</button>` : ''}
+      </div></form>`;
+    document.body.appendChild(dlg);
+    const form = dlg.querySelector('form');
+    const botoDesa = dlg.querySelector('[data-desa]'), botoEsb = dlg.querySelector('[data-esborra]');
+    const caixaError = dlg.querySelector('[data-error]');
+    let ocupat = false;
+    const ctl = {
+      error(text) { caixaError.textContent = text || ''; },
+      tancar() { if (dlg.open) dlg.close(); },
+    };
+    function posarOcupat(si, boto, text) {
+      ocupat = si;
+      [botoDesa, botoEsb].forEach(b => { if (b) b.disabled = si; });
+      if (boto) boto.textContent = text;
+    }
+    async function executar(fn, boto, textOcupat, textNormal) {
+      if (ocupat) return;
+      ctl.error('');
+      posarOcupat(true, boto, textOcupat);
+      try { await fn(ctl); } finally { if (dlg.open) posarOcupat(false, boto, textNormal); }
+    }
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      executar(() => o.enDesar(form, ctl), botoDesa, T.app.desant, T.app.desa);
+    });
+    if (botoEsb) botoEsb.addEventListener('click', () =>
+      executar(() => o.esborrar.enEsborrar(ctl), botoEsb, T.app.esborrant, o.esborrar.text));
+    dlg.querySelector('[data-cancela]').addEventListener('click', () => { if (!ocupat) ctl.tancar(); });
+    dlg.addEventListener('cancel', (ev) => { if (ocupat) ev.preventDefault(); }); // tecla Esc
+    dlg.addEventListener('close', () => { document.documentElement.classList.remove('amb-dialeg'); dlg.remove(); });
+    document.documentElement.classList.add('amb-dialeg');
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    return { dlg, form, ctl };
+  }
+
+  // Missatge d'error d'una crida a l'API que escriu dades
+  function errorDesar(err) {
+    if (err && err.tipus === 'xarxa') return T.app.calConnexio;
+    if (err && err.tipus === 'clau') return T.app.clauCaducada;
+    return F.t(T.app.errorDesar, { msg: err && err.message || '?' });
+  }
+
+  return { ICONES, cap, esquelet, buit, filaEntreno, comEsCalcula, formulari, errorDesar };
 })();
