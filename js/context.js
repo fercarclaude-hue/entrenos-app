@@ -111,12 +111,14 @@ var Context = (function () {
     plans.forEach(x => L.push('- ' + x.dia + ' ' + nomEsport(x.esport) + ': ' + [x.tipus, x.durada ? r0(x.durada) + ' min' : '',
       x.dist ? r1(x.dist) + ' km' : '', x.intensitat, x.notes].filter(Boolean).join(', ')));
     const sg = Model.suggeriments({ hui, entrenos: d.entrenos, carreres: d.carreres, planificats: d.planificats,
-      fatiga: e.fatiga, serie: e.serie, params: p }, 14);
+      fatiga: e.fatiga, serie: e.serie, params: p, diari: d.diari }, 14);
     L.push('', "# Suggeriments de l'app (14 dies; regles: hàbits, posada a punt, fatiga)");
     sg.llista.forEach(s => {
       L.push('- ' + s.dia + ' (' + diaSetmana(s.dia) + '): ' + T.calendari.sugg[s.clau].t + (s.durada ? ' ' + s.durada + ' min' : '') +
         ' [' + s.motius.map(m => m.clau).join(', ') + ']');
     });
+    L.push('Alarmes de recuperació de hui (TSB < −20; VFC < mitjana 28 d − 1 DE; FC repòs > mitjana 28 d + 5): ' +
+      (sg.alertes.length ? sg.alertes.map(a => a.clau.replace('alerta', '') + ' ' + r0(a.v) + (a.b !== undefined ? ' (llindar/base ' + r0(a.b) + ')' : '')).join('; ') : 'cap') + '.');
     const dsc = ['dilluns', 'dimarts', 'dimecres', 'dijous', 'divendres', 'dissabte', 'diumenge'];
     L.push("Dies habituals de córrer (8 setmanes): " + sg.perfil.diesCorrer.map(i => dsc[i]).join(', ') + '.');
     const altres = Object.keys(sg.perfil.altres).map(i => dsc[i] + ': ' + sg.perfil.altres[i].map(nomEsport).join(', '));

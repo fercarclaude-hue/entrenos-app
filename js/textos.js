@@ -60,6 +60,21 @@ var T = {
 
   inici: {
     hui: 'Hui',
+    avui: {
+      titol: 'Entrenament de hui',
+      carrera: 'Hui és {nom}!',
+      ritmeObjectiu: 'Ritme objectiu: {r}. Els primers quilòmetres, controlats: mai més ràpid que això.',
+      senseRitme: 'Ix controlat els primers quilòmetres i ves de menys a més.',
+      planificat: 'Tens planificat',
+      jaFet: 'Ja has entrenat hui',
+      avisIntens: "Les teues dades de hui aconsellen no fer res intens: millor un rodatge suau.",
+      resCorrer: 'Hui no toca córrer.',
+      habituals: 'Este dia de la setmana sols fer: {esports}.',
+      motius: 'Per què',
+      dema: 'Demà',
+      demaRes: 'Res previst',
+      veureCalendari: 'Veure el calendari',
+    },
     estat: 'Estat de hui',
     frescor: 'Frescor (TSB)',
     forma: 'Forma (CTL)',
@@ -245,13 +260,18 @@ var T = {
       fatigaAlta: 'El teu índex de fatiga està alt: millor descansar o córrer molt suau.',
       fatigaModerada: "Tens fatiga moderada: es canvia l'entrenament exigent per un de suau.",
       acwr: 'La càrrega dels últims 7 dies ha pujat molt respecte a la de les últimes 4 setmanes (ràtio > 1,5): es rebaixa un poc.',
+      alertaTsb: 'Alarma: la teua frescor (TSB) és {v}. Per davall de −20 hi ha molta fatiga acumulada.',
+      alertaVfc: "Alarma: la teua VFC més recent ({v} ms) està per davall del teu marge normal (mitjana de 28 dies menys una desviació: {b} ms).",
+      alertaFcRepos: 'Alarma: la teua FC en repòs més recent ({v} ppm) està més de 5 ppm per damunt de la teua mitjana de 28 dies ({b} ppm).',
     },
     explicaSuggeriments:
       "Els suggeriments són per als pròxims 14 dies i només per a córrer. Els dies i les durades ixen dels teus hàbits de " +
       "les últimes 8 setmanes (els dies que més sols córrer; la durada habitual i la tirada més llarga del mes). Abans d'una " +
       "carrera A o B es baixa el volum de manera progressiva i es manté una mica d'intensitat (posada a punt o «taper»: " +
-      "Bosquet i col. 2007 la situen al voltant del 40–60 % menys de volum en 2 setmanes). La fatiga i la ràtio aguda:crònica " +
-      "només canvien hui i demà. No es proposa res els dies amb carrera, amb un entrenament planificat o ja fet. Són " +
+      "Bosquet i col. 2007 la situen al voltant del 40–60 % menys de volum en 2 setmanes). La fatiga, la ràtio aguda:crònica " +
+      "i tres alarmes només canvien hui i demà. Les alarmes són: TSB per davall de −20, VFC per davall de la teua mitjana de 28 " +
+      "dies menys una desviació i FC en repòs més de 5 ppm per damunt de la mitjana de 28 dies. Amb una alarma (o fatiga " +
+      "moderada) no es proposa res intens; amb dues o més (o fatiga alta), descans o un rodatge molt curt. No es proposa res els dies amb carrera, amb un entrenament planificat o ja fet. Són " +
       "orientacions: si et trobes malament o tens dolor, mana el cos.",
   },
 

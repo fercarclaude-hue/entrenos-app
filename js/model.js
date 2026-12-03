@@ -330,6 +330,27 @@ var Model = (function () {
     };
   }
 
+  // Alarmes de recuperació de hui (regles del disseny original, independents de l'índex de fatiga):
+  //   TSB < −20 · VFC més recent < mitjana 28 d − 1 DE · FC en repòs més recent > mitjana 28 d + 5 ppm.
+  // "Més recent" = el valor de hui o, si encara no n'hi ha, el d'ahir. La base són els 28 dies d'abans d'eixe valor.
+  function alertes(o) {
+    const out = [], hui = o.hui, diari = o.diari || {};
+    const u = o.serie && o.serie.length ? o.serie[o.serie.length - 1] : null;
+    if (u && u.dia === hui && u.tsb < -20) out.push({ clau: 'alertaTsb', v: u.tsb });
+    const recent = (camp) => {
+      const dia = [hui, sumarDies(hui, -1)].find(x => diari[x] && diari[x][camp] > 0);
+      if (!dia) return null;
+      const base = [];
+      for (let k = 1; k <= 28; k++) { const x = diari[sumarDies(dia, -k)]; if (x && x[camp] > 0) base.push(x[camp]); }
+      return base.length >= 10 ? { v: diari[dia][camp], m: mitjana(base), sd: desviacio(base), dia } : null;
+    };
+    const vfc = recent('vfc');
+    if (vfc && vfc.v < vfc.m - vfc.sd) out.push({ clau: 'alertaVfc', v: vfc.v, b: vfc.m - vfc.sd, dia: vfc.dia });
+    const fc = recent('fcRepos');
+    if (fc && fc.v > fc.m + 5) out.push({ clau: 'alertaFcRepos', v: fc.v, b: fc.m, dia: fc.dia });
+    return out;
+  }
+
   // Suggeriments de córrer per als pròxims nDies (a partir de hui). Torna codis, no text:
   //   { dia, clau, esport, durada, intensitat, motius: [{ clau, carrera?, n? }], acceptable, carrera? }
   // Regles (de més a menys prioritàries): dies amb carrera, planificats o ja fets no en tenen; abans i
@@ -345,6 +366,10 @@ var Model = (function () {
     const fat = (o.fatiga || []).filter(f => f.index !== null && f.dia >= sumarDies(hui, -2) && f.dia <= hui).pop() || null;
     const ultima = o.serie && o.serie.length ? o.serie[o.serie.length - 1] : null;
     const acwrAlt = !!(ultima && ultima.acwr !== null && ultima.acwr > ((o.params && o.params.acwr_aviso) || 1.5));
+    const al = alertes(o);
+    // Nivell per a hui i demà: 'alt' (fatiga alta o 2+ alarmes), 'moderat' (fatiga moderada, ràtio alta o 1 alarma) o null
+    const nivell = (fat && fat.estat === 'alta') || al.length >= 2 ? 'alt'
+      : (fat && fat.estat === 'moderada') || acwrAlt || al.length === 1 ? 'moderat' : null;
     // Només una sessió de ritme a la setmana de cada carrera: si ja n'hi ha una planificada, no se'n proposa cap altra
     const setmanaRitme = {};
     carreres.forEach(c => {
@@ -397,17 +422,19 @@ var Model = (function () {
       }
       if (!s) continue;
 
-      // Fatiga i càrrega: només per a hui i demà (més enllà no se sap com estaràs)
-      if (k <= 1 && s.clau !== 'descans' && s.clau !== 'activacio') {
-        if (fat && fat.estat === 'alta') {
+      // Fatiga, càrrega i alarmes: només per a hui i demà (més enllà no se sap com estaràs)
+      if (k <= 1 && nivell && s.clau !== 'descans' && s.clau !== 'activacio') {
+        if (nivell === 'alt') {
           s = diaCorrer ? { clau: 'suauCurt', durada: 25 } : { clau: 'descans' };
-          s.motius = [{ clau: 'fatigaAlta' }];
-        } else if ((fat && fat.estat === 'moderada') || acwrAlt) {
+          s.motius = (fat && fat.estat === 'alta' ? [{ clau: 'fatigaAlta' }] : []).concat(al);
+        } else {
           if (['series', 'tempo', 'ritmeCursa', 'llarga'].indexOf(s.clau) >= 0) {
             s = { clau: 'suau', durada: Math.min(s.durada, perfil.durSuau), motius: s.motius.slice() };
           }
           s.durada = arrodonir5(s.durada * (acwrAlt ? 0.8 : 1));
-          s.motius.push({ clau: fat && fat.estat === 'moderada' ? 'fatigaModerada' : 'acwr' });
+          if (fat && fat.estat === 'moderada') s.motius.push({ clau: 'fatigaModerada' });
+          if (acwrAlt) s.motius.push({ clau: 'acwr' });
+          s.motius = s.motius.concat(al);
         }
       }
 
@@ -417,7 +444,7 @@ var Model = (function () {
         acceptable: s.clau !== 'descans',
       }, s));
     }
-    return { llista: out, perfil, fatiga: fat, acwrAlt };
+    return { llista: out, perfil, fatiga: fat, acwrAlt, alertes: al, nivell };
   }
 
   // Un planificat està fet si eixe dia hi ha un entrenament del mateix grup d'esport
@@ -431,6 +458,6 @@ var Model = (function () {
   }
 
   return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment, fatiga, estatFatiga,
-           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, suggeriments, planificatFet };
+           setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, alertes, suggeriments, planificatFet };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

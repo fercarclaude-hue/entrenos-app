@@ -11,7 +11,7 @@ var VistaCalendari = (function () {
   function indexar(e) {
     suggs = Model.suggeriments({
       hui: e.hui, entrenos: e.dades.entrenos, carreres: e.dades.carreres, planificats: e.dades.planificats,
-      fatiga: e.fatiga, serie: e.serie, params: e.dades.params,
+      fatiga: e.fatiga, serie: e.serie, params: e.dades.params, diari: e.dades.diari,
     }, 14);
     const idx = {};
     const de = (dia) => (idx[dia] = idx[dia] || { fets: [], plans: [], suggs: [], carreres: [] });
@@ -161,7 +161,8 @@ var VistaCalendari = (function () {
     return { titol: t.t, detall: F.t(t.d, { r: r ? F.ritme(r) : TC.ritmeCursaGeneric }) };
   }
   function textMotiu(m) {
-    return F.t(TC.motius[m.clau], { nom: m.carrera ? m.carrera.nom : '', n: m.n || '' });
+    const v = m.v === undefined ? '' : m.clau === 'alertaTsb' ? F.signe(m.v, 0) : F.num(m.v);
+    return F.t(TC.motius[m.clau], { nom: m.carrera ? m.carrera.nom : '', n: m.n || '', v, b: m.b === undefined ? '' : F.num(m.b) });
   }
 
   function itemSuggeriment(s) {
@@ -309,5 +310,6 @@ var VistaCalendari = (function () {
     }
   }
 
-  return { render };
+  // També els fa servir la targeta «Entrenament de hui» d'Inici
+  return { render, textSuggeriment, textMotiu, acceptar };
 })();

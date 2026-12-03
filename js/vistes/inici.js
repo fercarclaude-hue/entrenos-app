@@ -278,15 +278,84 @@ var VistaInici = (function () {
     </section>`;
   }
 
+  // ---------- entrenament de hui ----------
+  // Què toca hui (i demà): carrera, planificat, ja fet o el suggeriment de l'app, amb els motius a la vista.
+  let suggsHui = [];
+  function targetaAvui(e) {
+    const TA = T.inici.avui, TC = T.calendari, d = e.dades, hui = e.hui, dema = Model.sumarDies(hui, 1);
+    const sg = Model.suggeriments({ hui, entrenos: d.entrenos, carreres: d.carreres, planificats: d.planificats,
+      fatiga: e.fatiga, serie: e.serie, params: d.params, diari: d.diari }, 2);
+    suggsHui = sg.llista;
+    const motius = (llista) => llista.length ? `<ul class="avui-motius" aria-label="${F.esc(TA.motius)}">` +
+      llista.map(m => `<li>${F.esc(VistaCalendari.textMotiu(m))}</li>`).join('') + '</ul>' : '';
+    const suggeriment = (s) => {
+      const t = VistaCalendari.textSuggeriment(s);
+      const det = [s.durada ? F.durada(s.durada) : '', s.intensitat ? TC.intensitats[s.intensitat] : ''].filter(Boolean).join(' · ');
+      return `<div class="avui-principal"><span class="ico" aria-hidden="true">${s.esport ? '🏃' : '😴'}</span>
+          <div><div class="t">${F.esc(t.titol)}</div>${det ? `<div class="muted">${F.esc(det)}</div>` : ''}</div></div>
+        <p>${F.esc(t.detall)}</p>${motius(s.motius)}
+        ${s.acceptable ? `<button class="btn secundari" type="button" data-acceptar-hui="${suggsHui.indexOf(s)}">${F.esc(TC.accepta)}</button>` : ''}`;
+    };
+    const filaPlan = (p) => {
+      const sp = Esports.info(p.esport), fet = Model.planificatFet(p, d.entrenos, Esports.grup);
+      const det = [p.durada ? F.durada(p.durada) : '', p.dist ? F.t(T.entreno.km, { n: F.num(p.dist, 1) }) : '',
+        p.intensitat ? TC.intensitats[p.intensitat] : ''].filter(Boolean).join(' · ');
+      return `<div class="avui-principal"><span class="ico" aria-hidden="true">${sp.icona}</span>
+        <div><div class="t">${F.esc(p.tipus || sp.nom)}${fet ? ` <span class="muted">· ${F.esc(TC.estatFet)}</span>` : ''}</div>
+        ${det ? `<div class="muted">${F.esc(det)}</div>` : ''}</div></div>${p.notes ? `<p class="muted">${F.esc(p.notes)}</p>` : ''}`;
+    };
+
+    let cos = '';
+    const carrera = d.carreres.find(c => c.dia === hui);
+    const plans = d.planificats.filter(p => p.dia === hui);
+    const fets = d.entrenos.filter(x => x.dia === hui);
+    const sHui = sg.llista.find(s => s.dia === hui);
+    if (carrera) {
+      const r = Model.ritmeNecessari(carrera);
+      cos = `<div class="avui-principal"><span class="ico" aria-hidden="true">🏁</span><div class="t">${F.esc(F.t(TA.carrera, { nom: carrera.nom }))}</div></div>
+        <p>${F.esc(r ? F.t(TA.ritmeObjectiu, { r: F.ritme(r) }) : TA.senseRitme)}</p>`;
+    } else if (plans.length) {
+      const intens = plans.some(p => (p.intensitat === 'moderada' || p.intensitat === 'alta') && !Model.planificatFet(p, d.entrenos, Esports.grup));
+      cos = `<div class="muted etq-avui">${F.esc(TA.planificat)}</div>` + plans.map(filaPlan).join('') +
+        (intens && sg.nivell ? `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(TA.avisIntens)}</div>` +
+          motius([sg.fatiga && sg.fatiga.estat === 'alta' ? { clau: 'fatigaAlta' } : sg.fatiga && sg.fatiga.estat === 'moderada' ? { clau: 'fatigaModerada' } : null,
+            sg.acwrAlt ? { clau: 'acwr' } : null].filter(Boolean).concat(sg.alertes)) : '');
+    } else if (fets.length) {
+      cos = `<div class="muted etq-avui">${F.esc(TA.jaFet)}</div>` + fets.map(x => UI.filaEntreno(x, hui)).join('');
+    } else if (sHui) {
+      cos = suggeriment(sHui);
+    } else {
+      const altres = sg.perfil.altres[(new Date(hui + 'T00:00:00Z').getUTCDay() + 6) % 7] || [];
+      cos = `<div class="avui-principal"><span class="ico" aria-hidden="true">😌</span><div class="t">${F.esc(TA.resCorrer)}</div></div>` +
+        (altres.length ? `<p class="muted">${F.esc(F.t(TA.habituals, { esports: altres.map(t => T.esports[t] || t).join(', ') }))}</p>` : '');
+    }
+
+    // Demà, en una línia
+    const cDema = d.carreres.find(c => c.dia === dema);
+    const pDema = d.planificats.filter(p => p.dia === dema);
+    const sDema = sg.llista.find(s => s.dia === dema);
+    const textDema = cDema ? '🏁 ' + cDema.nom
+      : pDema.length ? pDema.map(p => p.tipus || Esports.info(p.esport).nom).join(' + ') + ' (' + TC.planificat.toLowerCase() + ')'
+      : sDema ? VistaCalendari.textSuggeriment(sDema).titol + (sDema.durada ? ' · ' + F.durada(sDema.durada) : '')
+      : TA.demaRes;
+    return `<section class="card avui" aria-labelledby="h-avui">
+      <h2 id="h-avui">${F.esc(TA.titol)}<a class="accio" href="#calendari">${F.esc(TA.veureCalendari)}</a></h2>
+      ${cos}
+      <p class="avui-dema"><b>${F.esc(TA.dema)}:</b> ${F.esc(textDema)}</p>
+    </section>`;
+  }
+
   function render(cont, e) {
     const sub = F.esc(F.dataLlarga(e.hui)) + (e.rebut ? ' · ' + F.esc(F.t(T.app.actualitzat, { quan: F.quan(e.rebut) })) : '');
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, boto) + '<main>' +
-      targetaEstat(e) + targetaFatiga(e) + targetaActivitat(e) + targetaCarrera(e) + targetaDonut() + targetesGrafics() + targetaDarrers(e) +
+      targetaAvui(e) + targetaEstat(e) + targetaFatiga(e) + targetaActivitat(e) + targetaCarrera(e) + targetaDonut() + targetesGrafics() + targetaDarrers(e) +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
     pintarFatiga(e);
     pintarDonut(e);
+    cont.querySelectorAll('[data-acceptar-hui]').forEach(b => b.addEventListener('click', () =>
+      VistaCalendari.acceptar(suggsHui[Number(b.dataset.acceptarHui)], b)));
     cont.querySelectorAll('[data-periode]').forEach(b => b.addEventListener('click', () => { periodeDonut = b.dataset.periode; pintarDonut(e); }));
   }
 

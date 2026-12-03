@@ -418,3 +418,14 @@ table.taula th:first-child, table.taula td:first-child { text-align: left; }
 .composer .envia:disabled, .composer textarea:disabled { opacity: .45; }
 @media (min-width: 760px) { .composer { left: 50%; right: auto; width: 720px; transform: translateX(-50%); } }
 body:has(.composer) .bandes { bottom: calc(var(--tab-h) + var(--safe-b) + 72px); }
+
+/* ---------- Inici: entrenament de hui ---------- */
+.avui .avui-principal { display: flex; gap: 12px; align-items: center; margin: 2px 0 8px; }
+.avui .avui-principal .ico { font-size: 28px; line-height: 1; flex: none; }
+.avui .avui-principal .t { font-size: var(--fs-xl); font-weight: 700; }
+.avui p { margin: 6px 0; }
+.avui .etq-avui { margin-bottom: 6px; }
+.avui .avui-motius { margin: 8px 0 12px; padding-left: 18px; font-size: var(--fs-s); color: var(--ink-2); }
+.avui .avui-motius li { margin: 3px 0; }
+.avui .avui-dema { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-s); color: var(--ink-2); }
+.avui .avui-dema b { color: var(--ink); font-weight: 600; }
