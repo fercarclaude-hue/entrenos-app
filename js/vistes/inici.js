@@ -61,18 +61,6 @@ var VistaInici = (function () {
 
   function marcadorsHtml(e, p, esHui) {
     const TP = T.inici.prep, M = p.marcadors, H = p.hooper, files = [];
-    // Qüestionari primer: els indicadors subjectius pesen més (Saw i col. 2016)
-    if (H) {
-      const det = F.t(TP.hooperItems, H.items) + ' · ' + (H.base !== null
-        ? F.t(TP.hooperBase, { b: F.num(H.base, 1), l: F.num(H.llindar, 1) })
-        : F.t(TP.hooperSenseBase, { n: H.nBase }));
-      const alts = H.itemsAlts.length ? F.esc(F.t(TP.hooperAlt, { llista: H.itemsAlts.map(i => T.benestar.curts[i] + ' ' + H.items[i] + '/7').join(', ') })) : '';
-      files.push(filaMarcador(TP.marcadors.hooper, H.valor + '/28', H.pitjor ? 'pitjor' : 'normal', det, alts));
-    } else {
-      files.push(`<div class="marcador"><div class="nom">${F.esc(TP.marcadors.hooper)}</div>
-        <div class="val">${esHui ? `<button class="btn secundari petit" type="button" data-obrir-benestar>${F.esc(TP.hooperFesLo)}</button>` : T.app.sense}</div>
-        <div class="det">${F.esc(esHui ? TP.hooperPendent : TP.estatMarcador.sense)}</div></div>`);
-    }
     const fc = M.fcRepos;
     files.push(filaMarcador(TP.marcadors.fcRepos, fc.disponible ? F.t(T.entreno.lpm, { n: F.num(fc.valor) }) : T.app.sense, estatDe(fc),
       fc.disponible ? F.t(TP.detFcRepos, { dif: F.signe(fc.dif, 1), b: F.num(fc.base, 1), m: F.num(fc.swc, 1) }) : TP.senseDades));
@@ -87,6 +75,19 @@ var VistaInici = (function () {
     files.push(filaMarcador(TP.marcadors.vfc, v.disponible ? F.num(v.valor) + ' ms' : T.app.sense, p.vfcSola ? 'compta' : estatDe(v),
       v.disponible ? F.t(TP.detVfc, { dif: F.signe(v.dif, 0), b: F.num(v.base), m: F.num(v.swc, 0) }) : TP.senseDades,
       F.esc(p.vfcSola ? TP.vfcSola : TP.notaVfc)));
+    // Qüestionari al final: des del 04/12/2026 pesa mig punt (MODELOS.md §4)
+    if (H) {
+      const det = F.t(TP.hooperItems, H.items) + ' · ' + (H.base !== null
+        ? F.t(TP.hooperBase, { b: F.num(H.base, 1), l: F.num(H.llindar, 1) })
+        : F.t(TP.hooperSenseBase, { n: H.nBase }));
+      const alts = H.itemsAlts.length ? F.t(TP.hooperAlt, { llista: H.itemsAlts.map(i => T.benestar.curts[i] + ' ' + H.items[i] + '/7').join(', ') }) : '';
+      const nota = [alts, p.questionariSol ? TP.questionariSol : ''].filter(Boolean).map(F.esc).join(' ');
+      files.push(filaMarcador(TP.marcadors.hooper, H.valor + '/28', p.questionariSol ? 'compta' : H.pitjor ? 'pitjor' : 'normal', det, nota));
+    } else {
+      files.push(`<div class="marcador"><div class="nom">${F.esc(TP.marcadors.hooper)}</div>
+        <div class="val">${esHui ? `<button class="btn secundari petit" type="button" data-obrir-benestar>${F.esc(TP.hooperFesLo)}</button>` : T.app.sense}</div>
+        <div class="det">${F.esc(esHui ? TP.hooperPendent : TP.estatMarcador.sense)}</div></div>`);
+    }
     return '<div class="marcadors">' + files.join('') + '</div>';
   }
 

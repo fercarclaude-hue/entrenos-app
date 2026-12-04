@@ -200,6 +200,9 @@ var VistaCalendari = (function () {
       }
       case 'taperDescans': return F.t(M.taperDescans, { nom, falten, red: F.num(100 * (m.red || 0)) });
       case 'estatBaix': case 'estatModerat': return F.t(M[m.clau], { senyals: textSenyals(m.prep) });
+      case 'noFresc': return F.t(m.previst ? M.noFrescPrevist : M.noFresc, { llindar: F.signe(m.llindar, 0), tsb: F.signe(m.tsb, 0) });
+      case 'duraRecent': return F.t(m.fc ? M.duraFeta : m.pla ? M.duraPla : M.duraSugg,
+        { data: F.dataSenseDia(m.dia), fc: m.fc ? F.num(m.fc) : '', llindar: m.llindar });
       default: return F.t(M[m.clau] || '', { nom, n: m.n === undefined ? '' : m.n });
     }
   }

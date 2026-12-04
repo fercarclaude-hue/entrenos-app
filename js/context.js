@@ -19,8 +19,13 @@ var Context = (function () {
     L.push('Hui: ' + hui + ' (' + diaSetmana(hui) + '). Últim entrenament registrat: ' + ultimEntreno +
       '. Últim dia amb dades diàries: ' + ultimDiari + '.');
     const zones = P.zones.map(z => 'Z' + z.z + ' ' + (z.min === null ? '<' + P.zones[1].min : z.min + '-' + z.max)).join(', ');
-    L.push('Paràmetres: FC màx ' + P.fcMax + ' ppm; FC repòs de referència ' + P.fcRepos + ' ppm; LTHR ' +
-      (P.lthr ? P.lthr + ' ppm' : 'no mesurada') + '; ritme de llindar ' + (P.ritmeLlindar ? ritme(P.ritmeLlindar) +
+    const font = (f) => (!f ? '' : f.tipus === 'manual' ? ' (posada a mà)'
+      : f.tipus === 'auto' && f.tope ? ' (automàtica amb límit de ' + f.tope + ': les teues dades en donarien ' + f.calculat + ')'
+      : f.tipus === 'auto' ? ' (automàtica, de les teues dades)'
+      : f.tipus === 'defecte' ? ' (valor inicial: no hi ha prou dades per a calcular-la)' : '');
+    L.push('Paràmetres: FC màx ' + P.fcMax + ' ppm' + font(P.fonts.fcMax) + '; FC repòs de referència ' + P.fcRepos + ' ppm' + font(P.fonts.fcRepos) +
+      '; LTHR ' + (P.lthr ? P.lthr + ' ppm' + (P.fonts.lthr.tipus === 'auto' ? ' (estimada amb la FC mitjana de ' + P.fonts.lthr.nom + ')' : font(P.fonts.lthr))
+        : 'no mesurada (cal una prova de 30 min o una carrera de 50-70 min)') + '; ritme de llindar ' + (P.ritmeLlindar ? ritme(P.ritmeLlindar) +
       (P.fontRitme && P.fontRitme.tipus === 'riegel' ? ' (estimat amb Riegel a partir de ' + P.fontRitme.nom + ')' : ' (configurat)') : 'desconegut') +
       '. Zones FC (' + (P.metodeZones === 'lthr' ? '% LTHR, Friel' : 'Karvonen, FC de reserva') + '): ' + zones + '.');
     L.push("Càrrega de cada sessió = TRIMP de Banister amb FC; si no hi ha FC fiable: córrer → rTSS calibrat a TRIMP; amb RPE → sRPE " +
@@ -38,7 +43,8 @@ var Context = (function () {
 
     // Estat de preparació
     const pr = e.prep, M = pr.marcadors;
-    L.push('', "# Estat de preparació de hui (cada marcador contra la base personal; canvi significatiu = 0,5 DE; TSB = 1,2 DE)");
+    L.push('', "# Estat de preparació de hui (cada marcador contra la base personal; canvi significatiu = 0,5 DE; TSB = 1,2 DE contra " +
+      "els últims 150 dies. Punts: cada marcador objectiu pitjor 1, qüestionari 0,5; moderat ≥ 1, baix ≥ 2)");
     L.push('Estat: ' + (T.inici.prep.estats[pr.estat] || pr.estat) + (pr.senyals.length ? '. Senyals: ' + VistaCalendari.textSenyals(pr) : '. Cap senyal') + '.');
     const marc = (nom, m, u) => '- ' + nom + ': ' + (m.disponible
       ? 'valor ' + r1(m.valor) + u + ', base ' + r1(m.base) + u + ', canvi que compta ' + r1(m.swc) + (nom === 'VFC' ? ' %' : u) +
@@ -46,6 +52,7 @@ var Context = (function () {
       : 'dades insuficients');
     L.push(marc('FC repòs (7 d)', M.fcRepos, ' ppm'), marc('VFC', M.vfc, ' ms'), marc('Son (3 nits)', M.son, ' h'), marc('TSB', M.tsb, ''));
     if (pr.vfcSola) L.push('La VFC està baixa però cap altre senyal ho confirma (no compta sola: és SDNN de lectures esporàdiques).');
+    if (pr.questionariSol) L.push("El qüestionari ix pitjor, però sol (0,5 punts) no canvia l'estat.");
     const H = pr.hooper;
     L.push('- Qüestionari Hooper de hui (1-7, més alt = pitjor): ' + (H ? 'son ' + H.items.son + ', estrès ' + H.items.estres + ', fatiga ' +
       H.items.fatiga + ', dolor ' + H.items.dolor + ' = ' + H.valor + '/28' + (H.base !== null ? ' (base ' + r1(H.base) + ')' : ' (encara sense base)') +

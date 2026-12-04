@@ -90,7 +90,7 @@ var T = {
       millor: 'Més fresc del que és normal per a tu',
       normal: 'Dins del teu normal',
     },
-    tsbBase: 'El teu TSB normal (últim any): {b}',
+    tsbBase: 'El teu TSB normal (últims 5 mesos): {b}',
     ctlPocFiable: 'Només hi ha {n} dies d\'historial: la forma (CTL, mitjana de 42 dies) encara no és fiable. Ho serà a partir de 6 setmanes.',
     metodesHui: '{n} de {total} sessions dels últims 28 dies tenen la càrrega estimada (sense FC): mira «Com es calcula?».',
     botoParams: 'Paràmetres i zones',
@@ -103,8 +103,9 @@ var T = {
       "futbol no porten FC: s'estimen així o amb l'RPE). La natació usa l'RPE si el tens, perquè la FC del canell a l'aigua és poc fiable. " +
       "Les càrregues estimades porten *. La forma (CTL) és la mitjana exponencial de 42 dies i la fatiga (ATL) la de 7, " +
       "calculades per a cada dia del calendari (els dies sense entrenar compten 0). La frescor (TSB) és CTL − ATL a l'inici del " +
-      "dia. No es jutja amb llindars fixos: es compara amb el teu TSB de l'últim any i només es marca una baixada gran " +
-      "(més de 1,2 desviacions, escala de Hopkins 2009). La ràtio aguda:crònica és només informativa: la seua relació amb les " +
+      "dia. Per a l'estat de preparació no es jutja amb llindars fixos: es compara amb el teu TSB dels últims 150 dies i només es marca una baixada gran " +
+      "(més de 1,2 desviacions, escala de Hopkins 2009). L'única excepció és la regla de les sèries i el tempo (TSB per damunt de −10, " +
+      "decisió teua). Els paràmetres (FC màx, FC en repòs, LTHR) són automàtics si els deixes buits. La ràtio aguda:crònica és només informativa: la seua relació amb les " +
       "lesions no s'ha demostrat (Impellizzeri i col. 2020) i l'app no la fa servir per a decidir res.",
 
     // Estat de preparació (readiness)
@@ -115,14 +116,14 @@ var T = {
         bo: 'Cap senyal de fatiga fora del teu normal: pots fer el que toca.',
         moderat: 'Un senyal fora del teu normal: hui, res exigent.',
         baix: 'Diversos senyals de fatiga alhora: prioritza recuperar.',
-        insuficient: "Falten dades per a dir com estàs. Fes el qüestionari del matí o espera a tindre almenys dos d'estos: FC en repòs, son i TSB.",
+        insuficient: "Falten dades per a dir com estàs: calen almenys dos d'estos marcadors amb dades: FC en repòs, son i TSB. El qüestionari sol no basta.",
       },
       marcadors: { fcRepos: 'FC en repòs (7 dies)', vfc: 'VFC · SDNN (7 dies)', son: 'Son (3 nits)', tsb: 'Frescor (TSB)', hooper: 'Qüestionari del matí' },
       estatMarcador: { pitjor: 'pitjor que el teu normal', millor: 'millor que el teu normal', normal: 'dins del teu normal', sense: 'dades insuficients', compta: 'no compta sola' },
       detFcRepos: '{dif} ppm respecte a la teua base ({b} ppm) · compta si puja més de {m} ppm',
       detVfc: '{dif} % respecte a la teua base ({b} ms) · compta si baixa més d\'un {m} %',
       detSon: '{dif} respecte a la teua base ({b}) · compta si baixa més de {m}',
-      detTsb: 'El teu normal (últim any): {b} · compta si baixa més de {m}',
+      detTsb: 'El teu normal (últims 5 mesos): {b} · compta si baixa més de {m}',
       senseDades: "Cal una dada de hui o d'ahir i unes 3 setmanes de base.",
       senseDadesTsb: "Cal un historial de càrrega d'almenys 90 dies.",
       hooperItems: 'Son {son} · estrès {estres} · fatiga {fatiga} · dolor {dolor}',
@@ -133,6 +134,7 @@ var T = {
       hooperFesLo: 'Fes-lo ara',
       notaVfc: "La VFC del rellotge (SDNN) es mesura a estones i no sempre en repòs: mai decideix sola, només compta si un altre senyal ho confirma.",
       vfcSola: "La VFC està baixa, però cap altre senyal ho confirma: no canvia l'estat.",
+      questionariSol: "El qüestionari ix pitjor que el teu normal, però pesa mig punt: sol no canvia l'estat si cap marcador objectiu ho confirma.",
       historial: 'Últimes 8 setmanes',
       tocaUnDia: 'Toca un dia per a veure què hi va influir.',
       detallDia: 'Detall del {data}',
@@ -140,12 +142,13 @@ var T = {
         "Cada marcador es compara amb la TEUA base, no amb valors genèrics. Un canvi només compta si supera el canvi mínim " +
         "significatiu: 0,5 desviacions de la teua base (Plews i col. 2013; Buchheit 2014). FC en repòs i VFC: mitjana dels " +
         "últims 7 dies davant dels 60 anteriors (la VFC, en escala logarítmica). Son: mitjana de les 3 últimes nits davant dels " +
-        "60 dies anteriors. TSB: davant del teu últim any; com que un TSB negatiu és l'efecte buscat d'entrenar, només compta " +
+        "60 dies anteriors. TSB: davant dels teus últims 5 mesos (150 dies: un any barreja èpoques en què entrenaves diferent; " +
+        "un mes amagaria la fatiga d'un bloc de càrrega); com que un TSB negatiu és l'efecte buscat d'entrenar, només compta " +
         "una baixada gran (1,2 desviacions). Qüestionari del matí (Hooper i Mackinnon 1995): suma de son, estrès, fatiga i dolor " +
-        "(de 4 a 28) davant dels teus últims 60 dies (calen 10 respostes); un ítem a 6 o 7 compta sempre. Els indicadors " +
-        "subjectius reflecteixen la càrrega millor que els objectius (Saw i col. 2016), per això pesen més. Baix: qüestionari " +
-        "pitjor i un altre senyal, o dos senyals objectius. Moderat: només el qüestionari o només un senyal. Bo: cap. La VFC " +
-        "del rellotge (SDNN, lectures soltes) no decideix mai sola. Si no hi ha qüestionari i hi ha menys de dos marcadors amb " +
+        "(de 4 a 28) davant dels teus últims 60 dies (calen 10 respostes); un ítem a 6 o 7 compta sempre. Punts: cada marcador " +
+        "objectiu pitjor que el teu normal suma 1 (FC en repòs, son, TSB, i la VFC si un altre senyal ho confirma); el qüestionari, " +
+        "mig punt (decisió teua; Saw i col. 2016 hi donarien més pes). Baix: 2 punts o més. Moderat: 1 o 1,5. Bo: menys d'1. La VFC " +
+        "del rellotge (SDNN, lectures soltes) no decideix mai sola. Si hi ha menys de dos marcadors objectius amb " +
         "dades, l'app diu «dades insuficients» en lloc d'inventar un estat. Respiració i temperatura del canell només avisen " +
         "(més de 2 desviacions). És una orientació, no un diagnòstic: si et trobes malament o tens dolor, mana el cos.",
     },
@@ -284,6 +287,11 @@ var T = {
       estatModerat: 'Estat de preparació moderat per {senyals}: hui, res exigent.',
       duraAhir: 'Ahir ja vas fer una sessió exigent i hui el teu estat no és bo: mai dues seguides.',
       polaritzat: "Ja portes {n} sessions exigents en els últims 6 dies: perquè la major part de l'entrenament siga suau (Seiler 2010), hui suau.",
+      noFresc: 'Les sèries i el tempo, només si estàs fresc (TSB per damunt de {llindar}). Hui el teu TSB és {tsb}: rodatge suau.',
+      noFrescPrevist: 'Les sèries i el tempo, només si estàs fresc (TSB per damunt de {llindar}). El TSB previst per a este dia és {tsb}: rodatge suau. Es torna a mirar cada dia amb el que hages fet de veritat.',
+      duraFeta: 'El {data} vas córrer amb una FC mitjana de {fc} ppm (dura: {llindar} o més). Les sèries i el tempo, quan hagen passat 2 dies: rodatge suau.',
+      duraPla: 'El {data} tens planificada una sessió exigent. Les sèries i el tempo, quan hagen passat 2 dies: rodatge suau.',
+      duraSugg: 'El {data} ja hi ha suggerida una sessió exigent. Les sèries i el tempo, quan hagen passat 2 dies: rodatge suau.',
     },
     falten: { u: 'falta 1 dia', n: 'falten {n} dies' },
     senyals: {
@@ -303,7 +311,10 @@ var T = {
       "(Bosquet i col. 2007; Mujika i Padilla 2003). Es comprova que el TSB previst el dia de la carrera siga positiu. " +
       "3) Hui i demà s'adapten al teu estat de preparació: baix → descans o rodatge molt suau; moderat → res exigent; i mai " +
       "dues sessions exigents seguides si l'estat no és bo. 4) Com a molt 2 sessions exigents cada 7 dies, perquè la major part " +
-      "siga suau (distribució polaritzada o piramidal, Seiler 2010). Cada suggeriment explica el seu perquè. No es proposa res " +
+      "siga suau (distribució polaritzada o piramidal, Seiler 2010). 5) Sèries o tempo només si estàs fresc: TSB per damunt de " +
+      "−10 a l'inici del dia (el real hui; per als altres dies, el previst amb la càrrega habitual) i cap sortida dura en els 2 dies " +
+      "d'abans (córrer amb FC mitjana de 168 ppm o més, o una sessió exigent planificada o suggerida). Esta regla és una decisió " +
+      "teua, no ix d'un estudi; no toca les sessions a ritme de cursa de la posada a punt. Cada suggeriment explica el seu perquè. No es proposa res " +
       "els dies amb carrera, amb un entrenament planificat o ja fet. Són orientacions: si et trobes malament o tens dolor, mana el cos.",
   },
 
@@ -452,20 +463,24 @@ var T = {
   // Paràmetres personals i zones
   params: {
     titol: 'Paràmetres i zones',
-    intro: "La càrrega i les zones es calculen amb estos valors. Si en tens un de mesurat, posa'l; si no, l'app diu d'on ix cada estimació.",
+    intro: "La càrrega i les zones es calculen amb estos valors. Deixa un camp buit perquè l'app el calcule sola amb les teues dades (s'actualitza cada vegada que n'arriben de noves). Posa-hi un número només si l'has mesurat: llavors mana el teu.",
     fcMax: 'FC màxima (ppm)',
-    fcMaxAjuda: "La més alta registrada als teus entrenaments és {v} ppm ({data}). Les fórmules per edat (220 − edat) s'equivoquen fàcilment en ±10 ppm: millor un valor mesurat al final d'una carrera o d'una prova a tota.",
+    fcMaxAuto: "Buit = automàtica: {v} ppm, la més alta a què has arribat en almenys 2 sessions diferents dels últims 2 anys ({data}). Un sol pic pot ser un error del sensor: el màxim absolut és {max} ({dataMax}). La natació no compta.",
+    fcMaxTope: "Buit = automàtica, amb un límit de {tope} ppm: ara {tope} ppm. Les teues dades en donarien {calc}, la més alta a què has arribat en almenys 2 sessions diferents dels últims 2 anys ({data}), però l'automàtica no passa mai de {tope}. La natació no compta. Si l'escrius a mà, el límit no s'aplica.",
+    fcMaxSense: 'Buit = {v} ppm (valor inicial): no hi ha prou sessions amb FC dels últims 2 anys per a calcular-la.',
     fcRepos: 'FC en repòs de referència (ppm)',
-    fcReposAjuda: 'La mediana dels teus últims 60 dies és {v} ppm.',
-    fcReposSense: 'No hi ha prou dades de FC en repòs dels últims 60 dies.',
+    fcReposAuto: 'Buit = automàtica: {v} ppm, la mediana de la teua FC en repòs dels últims 60 dies ({n} dades).',
+    fcReposSense: 'Buit = {v} ppm (valor inicial): no hi ha prou dades de FC en repòs dels últims 60 dies.',
     lthr: 'FC de llindar (LTHR, ppm)',
-    lthrAjuda: "Buit = no mesurada. Prova de Friel: 30 min a tota, en solitari; la FC mitjana dels últims 20 min és la teua LTHR.",
+    lthrAuto: "Buit = automàtica: {v} ppm, la FC mitjana de {nom} ({data}, {min} min). Segons Friel, en cursa l'esforç d'una hora dona una FC mitjana ≈ LTHR.",
+    lthrSense: "Buit = no mesurada: amb les dades que hi ha no es pot calcular bé. L'app la calcularà sola quan registres una carrera de 50 a 70 min. O fes la prova de Friel (30 min a tota, en solitari) i posa ací la FC mitjana dels últims 20 min.",
+    araManual: 'Ara mana el valor que has posat a mà.',
     ritme: 'Ritme de llindar (min:s per km)',
     ritmeRiegel: 'Buit = estimat amb Riegel (1981) a partir de {nom} ({temps} en {dist} km): {r}.',
     ritmeSense: 'Buit = sense estimació. Afig una carrera amb la marca anterior o el resultat per a poder estimar-lo.',
     metode: 'Zones de FC',
     metodes: { karvonen: 'FC de reserva (Karvonen)', lthr: "% de l'LTHR (Friel)" },
-    metodeAjuda: "Per a fer servir les zones per LTHR cal posar l'LTHR.",
+    metodeAjuda: "Per a fer servir les zones per LTHR cal una LTHR (posada a mà o calculada d'una carrera). Si no n'hi ha, l'app usa Karvonen.",
     zones: 'Zones amb estos valors',
     colZona: 'Zona',
     colFc: 'FC (ppm)',
@@ -477,7 +492,7 @@ var T = {
       fcRepos: 'La FC en repòs ha de ser un número de 30 a 90.',
       lthr: "L'LTHR ha de ser un número de 120 a 220 i menor que la FC màxima.",
       ritme: 'Escriu el ritme com 4:30 (minuts:segons per km).',
-      metode: "Per a fer servir les zones per LTHR cal posar l'LTHR.",
+      metode: "Per a fer servir les zones per LTHR cal una LTHR: posa-la a mà o registra una carrera de 50 a 70 min.",
     },
     desat: 'Paràmetres desats',
   },

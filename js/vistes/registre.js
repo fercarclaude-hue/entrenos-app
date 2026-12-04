@@ -1,7 +1,7 @@
 // Formularis per a registrar dades des de l'app (models fiables, 03/12/2026):
 //   · benestar: qüestionari del matí tipus Hooper (son, estrès, fatiga, dolor muscular; 1-7)
 //   · rpe: esforç percebut d'un entrenament (CR-10 de Foster, 0-10)
-//   · params: paràmetres personals (FC màx, FC repòs, LTHR, ritme de llindar) i mètode de zones
+//   · params: paràmetres personals (FC màx, FC repòs, LTHR, ritme de llindar) i mètode de zones; buit = automàtic
 // Els obri la delegació de clics d'app.js ([data-obrir-benestar], [data-rpe-entreno], [data-obrir-params]).
 var Registre = (function () {
   const ITEMS = ['son', 'estres', 'fatiga', 'dolor'];
@@ -67,6 +67,7 @@ var Registre = (function () {
 
   // ---------- paràmetres i zones ----------
   const mmss = (seg) => Math.floor(seg / 60) + ':' + String(Math.round(seg % 60)).padStart(2, '0');
+  const num = (x) => (x === '' || x === null || x === undefined || isNaN(Number(x)) ? null : Number(x));
   function llegirRitme(text) {
     const m = String(text || '').trim().match(/^(\d{1,2})[:'.,](\d{2})$/);
     if (!m || +m[2] >= 60) return null;
@@ -81,26 +82,35 @@ var Registre = (function () {
         `<td class="muted">${F.esc(rangs[i])}</td></tr>`).join('') + '</tbody></table>';
   }
 
+  // Un camp buit = automàtic (es guarda 0): l'app el calcula amb les teues dades cada vegada que n'arriben de noves.
   function params(e) {
     const TP = T.params, p = e.dades.params || {}, P = e.P, hui = e.hui;
-    const maxE = e.dades.entrenos.filter(x => x.fcMax > 0).reduce((a, b) => (!a || b.fcMax > a.fcMax ? b : a), null);
-    const reps = [];
-    for (let k = 0; k < 60; k++) { const x = e.dades.diari[Model.sumarDies(hui, -k)]; if (x && x.fcRepos > 0) reps.push(x.fcRepos); }
-    const medRep = reps.length >= 21 ? Model.mediana(reps) : null;
+    // Valors automàtics (els que hi hauria amb tots els camps buits), per a l'ajuda i per a les zones en directe
+    const A = Model.parametres({}, e.dades.carreres, e.dades.entrenos, e.dades.diari, hui), FA = A.fonts;
     const riegel = Model.ritmeLlindarRiegel(e.dades.carreres, e.dades.entrenos);
-    const v = (x) => (x > 0 ? String(x) : '');
+    const v = (x) => (num(x) > 0 ? String(num(x)) : '');
+    const ajudaMax = FA.fcMax.tipus === 'auto' && FA.fcMax.tope
+      ? F.t(TP.fcMaxTope, { tope: FA.fcMax.tope, calc: FA.fcMax.calculat, data: F.dataSenseDia(FA.fcMax.dia) })
+      : FA.fcMax.tipus === 'auto'
+      ? F.t(TP.fcMaxAuto, { v: FA.fcMax.valor, data: F.dataSenseDia(FA.fcMax.dia), max: FA.fcMax.primera, dataMax: F.dataSenseDia(FA.fcMax.diaPrimera) })
+      : F.t(TP.fcMaxSense, { v: A.fcMax });
+    const ajudaRep = FA.fcRepos.tipus === 'auto' ? F.t(TP.fcReposAuto, { v: FA.fcRepos.valor, n: FA.fcRepos.n }) : F.t(TP.fcReposSense, { v: A.fcRepos });
+    const ajudaLthr = FA.lthr.tipus === 'auto'
+      ? F.t(TP.lthrAuto, { v: FA.lthr.valor, nom: FA.lthr.nom, data: F.dataSenseDia(FA.lthr.dia), min: F.num(FA.lthr.durada) })
+      : TP.lthrSense;
+    const placeholder = (x) => (x ? String(x) : '');
     const cos = `<p class="ajuda">${F.esc(TP.intro)}</p>
       <div class="dos-camps">
         <div><label for="pr-max">${F.esc(TP.fcMax)}</label>
-          <input type="text" id="pr-max" name="fc_max" inputmode="numeric" autocomplete="off" value="${v(P.fcMax)}"></div>
+          <input type="text" id="pr-max" name="fc_max" inputmode="numeric" autocomplete="off" value="${v(p.fc_max)}" placeholder="${placeholder(A.fcMax)}"></div>
         <div><label for="pr-rep">${F.esc(TP.fcRepos)}</label>
-          <input type="text" id="pr-rep" name="fc_reposo_ref" inputmode="numeric" autocomplete="off" value="${v(P.fcRepos)}"></div>
+          <input type="text" id="pr-rep" name="fc_reposo_ref" inputmode="numeric" autocomplete="off" value="${v(p.fc_reposo_ref)}" placeholder="${placeholder(A.fcRepos)}"></div>
       </div>
-      ${maxE ? `<p class="ajuda">${F.esc(F.t(TP.fcMaxAjuda, { v: F.num(maxE.fcMax), data: F.dataSenseDia(maxE.dia) }))}</p>` : ''}
-      <p class="ajuda">${F.esc(medRep ? F.t(TP.fcReposAjuda, { v: F.num(medRep) }) : TP.fcReposSense)}</p>
+      <p class="ajuda">${F.esc(ajudaMax)}${P.fonts.fcMax.tipus === 'manual' ? ' ' + F.esc(TP.araManual) : ''}</p>
+      <p class="ajuda">${F.esc(ajudaRep)}${P.fonts.fcRepos.tipus === 'manual' ? ' ' + F.esc(TP.araManual) : ''}</p>
       <label for="pr-lthr">${F.esc(TP.lthr)}</label>
-      <input type="text" id="pr-lthr" name="lthr" inputmode="numeric" autocomplete="off" value="${v(P.lthr)}">
-      <p class="ajuda">${F.esc(TP.lthrAjuda)}</p>
+      <input type="text" id="pr-lthr" name="lthr" inputmode="numeric" autocomplete="off" value="${v(p.lthr)}" placeholder="${placeholder(A.lthr)}">
+      <p class="ajuda">${F.esc(ajudaLthr)}${P.fonts.lthr.tipus === 'manual' ? ' ' + F.esc(TP.araManual) : ''}</p>
       <label for="pr-ritme">${F.esc(TP.ritme)}</label>
       <input type="text" id="pr-ritme" name="ritme" inputmode="text" autocomplete="off" placeholder="${riegel ? F.esc(mmss(riegel.ritme * 60)) : '4:30'}"
         value="${p.ritme_llindar_s > 0 ? mmss(p.ritme_llindar_s) : ''}">
@@ -112,10 +122,13 @@ var Registre = (function () {
 
     const f = UI.formulari({ titol: TP.titol, cos, enDesar: (form, ctl) => desarParams(form, ctl) });
     const el = f.form.elements, caixa = f.form.querySelector('[data-zones]');
+    // Cada camp: el número escrit (manual) o, si està buit, el valor automàtic
+    const camp = (nom, auto) => { const t = el[nom].value.trim(); return t ? { manual: true, valor: Number(t) } : { manual: false, valor: auto }; };
     const llegir = () => {
-      const fcMax = Number(el.fc_max.value), fcRepos = Number(el.fc_reposo_ref.value), lthr = Number(el.lthr.value) || null;
+      const max = camp('fc_max', A.fcMax), rep = camp('fc_reposo_ref', A.fcRepos), lt = camp('lthr', A.lthr);
       const metode = (f.form.querySelector('input[name="metode"]:checked') || {}).value;
-      return { fcMax, fcRepos, lthr, metodeZones: metode === 'lthr' && lthr ? 'lthr' : 'karvonen', metode };
+      return { max, rep, lt, fcMax: max.valor, fcRepos: rep.valor, lthr: lt.valor || null,
+        metodeZones: metode === 'lthr' && lt.valor ? 'lthr' : 'karvonen', metode };
     };
     const pintar = () => {
       const x = llegir();
@@ -129,14 +142,15 @@ var Registre = (function () {
 
     async function desarParams(form, ctl) {
       const x = llegir(), E = TP.errors;
-      if (!(Number.isInteger(x.fcMax) && x.fcMax >= 150 && x.fcMax <= 230)) { ctl.error(E.fcMax); el.fc_max.focus(); return; }
-      if (!(Number.isInteger(x.fcRepos) && x.fcRepos >= 30 && x.fcRepos <= 90)) { ctl.error(E.fcRepos); el.fc_reposo_ref.focus(); return; }
-      if (el.lthr.value.trim() && !(Number.isInteger(x.lthr) && x.lthr >= 120 && x.lthr <= 220 && x.lthr < x.fcMax)) { ctl.error(E.lthr); el.lthr.focus(); return; }
+      if (x.max.manual && !(Number.isInteger(x.fcMax) && x.fcMax >= 150 && x.fcMax <= 230)) { ctl.error(E.fcMax); el.fc_max.focus(); return; }
+      if (x.rep.manual && !(Number.isInteger(x.fcRepos) && x.fcRepos >= 30 && x.fcRepos <= 90)) { ctl.error(E.fcRepos); el.fc_reposo_ref.focus(); return; }
+      if (x.lt.manual && !(Number.isInteger(x.lthr) && x.lthr >= 120 && x.lthr <= 220 && x.lthr < x.fcMax)) { ctl.error(E.lthr); el.lthr.focus(); return; }
       const textRitme = el.ritme.value.trim(), seg = textRitme ? llegirRitme(textRitme) : 0;
       if (seg === null) { ctl.error(E.ritme); el.ritme.focus(); return; }
       if (x.metode === 'lthr' && !x.lthr) { ctl.error(E.metode); return; }
       await enviar(ctl, 'desar_params', { params: {
-        fc_max: x.fcMax, fc_reposo_ref: x.fcRepos, lthr: x.lthr || 0, ritme_llindar_s: seg, metode_zones: x.metode || 'karvonen',
+        fc_max: x.max.manual ? x.fcMax : 0, fc_reposo_ref: x.rep.manual ? x.fcRepos : 0, lthr: x.lt.manual ? x.lthr : 0,
+        ritme_llindar_s: seg, metode_zones: x.metode || 'karvonen',
       } }, 'params', TP.desat);
     }
   }
