@@ -366,7 +366,6 @@ table.taula th:first-child, table.taula td:first-child { text-align: left; }
 .hero-fatiga { margin-bottom: 4px; }
 .etiqueta-estat.gran { font-size: var(--fs-xl); margin-top: 0; }
 .etiqueta-estat.gran .punt { width: 14px; height: 14px; }
-.detall-fatiga { margin-top: 8px; border-top: 1px solid var(--grid); padding-top: 12px; min-height: 60px; }
 .detall-cap { font-size: var(--fs-s); margin-bottom: 4px; }
 .cal-explica { padding: 0 4px 8px; }
 .cal-explica details.com { margin-top: 0; }
@@ -446,16 +445,5 @@ body:has(.composer) .bandes { bottom: calc(var(--tab-h) + var(--safe-b) + 72px);
 .sub-h { font-size: var(--fs-s); font-weight: 600; margin: 16px 0 6px; }
 .marcadors { margin-top: 8px; }
 .marcador .val .btn { margin: -4px 0; }
-.prep-capdies, .prep-graella { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.prep-capdies span { text-align: center; font-size: var(--fs-xs); color: var(--ink-2); font-weight: 600; }
-.prep-dia {
-  height: 26px; border: 0; border-radius: 6px; background: var(--c); cursor: pointer; padding: 0;
-  box-shadow: inset 0 0 0 2px var(--surface); /* separació de 2 px entre quadres */
-}
-.prep-dia.buit { background: var(--surface-2); cursor: default; }
-.prep-dia.hui { outline: 2px solid var(--ink); outline-offset: 1px; }
-.prep-dia.sel { box-shadow: inset 0 0 0 2px var(--surface), 0 0 0 3px var(--accent); }
-.prep-llegenda { margin: 10px 0 0; font-size: var(--fs-xs); }
-.prep-llegenda i { border-radius: 3px; }
 .marcadors .marcador .det { display: block; }
 .marcadors .marcador .det + .det { margin-top: 2px; }

@@ -35,8 +35,6 @@ var VistaInici = (function () {
 
   // ---------- estat de preparació (readiness) ----------
   const COLOR_PREP = { bo: 'var(--good)', moderat: 'var(--warning)', baix: 'var(--critical)', insuficient: 'var(--ink-3)' };
-  const SETMANES_HIST = 8;
-  let diaPrep = null;
 
   // "Anit: profund 1 h 31 · REM 1 h 48 · essencial 3 h 07 · despert 11 min · sense fase 1 h 43"
   function fasesSon(diari, dia) {
@@ -95,31 +93,6 @@ var VistaInici = (function () {
     return `<div class="etiqueta-estat${gran ? ' gran' : ''}"><span class="punt" style="background:${COLOR_PREP[estat]}"></span>${F.esc(T.inici.prep.estats[estat])}</div>`;
   }
 
-  // Graella de les últimes setmanes (dilluns a diumenge), un quadre per dia amb el color de l'estat
-  function graellaPrep(e) {
-    const ini = Model.sumarDies(Model.dilluns(e.hui), -7 * (SETMANES_HIST - 1));
-    const fi = Model.sumarDies(Model.dilluns(e.hui), 6);
-    let cel = '';
-    for (let dia = ini; dia <= fi; dia = Model.sumarDies(dia, 1)) {
-      if (dia > e.hui) { cel += '<span class="prep-dia buit" aria-hidden="true"></span>'; continue; }
-      const p = Model.preparacio(e.oPrep, dia);
-      cel += `<button type="button" class="prep-dia${dia === e.hui ? ' hui' : ''}${dia === diaPrep ? ' sel' : ''}" data-prep-dia="${dia}"
-        style="--c:${COLOR_PREP[p.estat]}" aria-pressed="${dia === diaPrep}"
-        aria-label="${F.esc(F.dataLlarga(dia) + ': ' + T.inici.prep.estats[p.estat])}"></button>`;
-    }
-    const TP = T.inici.prep;
-    return `<div class="prep-capdies" aria-hidden="true">${T.calendari.diesSetmana.map(d => `<span>${d}</span>`).join('')}</div>
-      <div class="prep-graella">${cel}</div>
-      <div class="g-llegenda prep-llegenda">${['bo', 'moderat', 'baix', 'insuficient'].map(k =>
-        `<span><i style="background:${COLOR_PREP[k]}"></i>${F.esc(TP.estats[k])}</span>`).join('')}</div>`;
-  }
-
-  function detallPrep(e, dia) {
-    const p = dia === e.hui ? e.prep : Model.preparacio(e.oPrep, dia);
-    return `<div class="detall-cap"><b>${F.esc(F.t(T.inici.prep.detallDia, { data: F.dataLlarga(dia) }))}</b></div>` +
-      etiquetaEstat(p.estat) + marcadorsHtml(e, p, false);
-  }
-
   function targetaPreparacio(e) {
     const p = e.prep, TP = T.inici.prep;
     const diesDiari = Object.keys(e.dades.diari).sort();
@@ -132,25 +105,8 @@ var VistaInici = (function () {
       <div class="hero-fatiga">${etiquetaEstat(p.estat, true)}<div class="muted">${F.esc(TP.resum[p.estat])}</div></div>
       ${avisos.map(a => `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(a)}</div>`).join('')}
       ${marcadorsHtml(e, p, true)}
-      <h3 class="sub-h">${F.esc(TP.historial)}</h3>
-      <div id="hist-prep">${graellaPrep(e)}</div>
-      <p class="nota">${F.esc(TP.tocaUnDia)}</p>
-      <div id="detall-prep" class="detall-fatiga" aria-live="polite"${diaPrep ? '' : ' hidden'}>${diaPrep ? detallPrep(e, diaPrep) : ''}</div>
       ${UI.comEsCalcula(TP.explica)}
     </section>`;
-  }
-
-  function lligarPreparacio(cont, e) {
-    cont.querySelectorAll('[data-prep-dia]').forEach(b => b.addEventListener('click', () => {
-      diaPrep = diaPrep === b.dataset.prepDia ? null : b.dataset.prepDia;
-      cont.querySelectorAll('[data-prep-dia]').forEach(x => {
-        const si = x.dataset.prepDia === diaPrep;
-        x.classList.toggle('sel', si); x.setAttribute('aria-pressed', String(si));
-      });
-      const det = document.getElementById('detall-prep');
-      det.hidden = !diaPrep;
-      det.innerHTML = diaPrep ? detallPrep(e, diaPrep) : '';
-    }));
   }
 
   // ---------- entrenaments sense RPE (hui i ahir) ----------
@@ -395,12 +351,11 @@ var VistaInici = (function () {
       aria-label="${F.esc(T.benestar.boto + (fetHui ? '' : ' · ' + T.inici.prep.hooperPendent))}">${UI.ICONES.benestar}</button>`;
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, `<div class="cap-accions">${botoBenestar}${boto}</div>`) + '<main>' +
-      targetaAvui(e) + targetaRpePendents(e) + targetaPreparacio(e) + targetaCarrega(e) + targetaActivitat(e) + targetaCarrera(e) +
+      targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaActivitat(e) + targetaCarrera(e) + targetaPreparacio(e) +
       targetaDonut() + targetesGrafics() + targetaDarrers(e) +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
     pintarDonut(e);
-    lligarPreparacio(cont, e);
     cont.querySelectorAll('[data-acceptar-hui]').forEach(b => b.addEventListener('click', () =>
       VistaCalendari.acceptar(suggsHui[Number(b.dataset.acceptarHui)], b, e.P)));
     cont.querySelectorAll('[data-periode]').forEach(b => b.addEventListener('click', () => { periodeDonut = b.dataset.periode; pintarDonut(e); }));

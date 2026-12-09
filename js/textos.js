@@ -135,9 +135,6 @@ var T = {
       notaVfc: "La VFC del rellotge (SDNN) es mesura a estones i no sempre en repòs: mai decideix sola, només compta si un altre senyal ho confirma.",
       vfcSola: "La VFC està baixa, però cap altre senyal ho confirma: no canvia l'estat.",
       questionariSol: "El qüestionari ix pitjor que el teu normal, però pesa mig punt: sol no canvia l'estat si cap marcador objectiu ho confirma.",
-      historial: 'Últimes 8 setmanes',
-      tocaUnDia: 'Toca un dia per a veure què hi va influir.',
-      detallDia: 'Detall del {data}',
       explica:
         "Cada marcador es compara amb la TEUA base, no amb valors genèrics. Un canvi només compta si supera el canvi mínim " +
         "significatiu: 0,5 desviacions de la teua base (Plews i col. 2013; Buchheit 2014). FC en repòs i VFC: mitjana dels " +
