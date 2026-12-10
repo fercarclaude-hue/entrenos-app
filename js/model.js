@@ -110,11 +110,20 @@ var Model = (function () {
     entrenos.forEach(e => { if (e.trimp > 0) perDia[e.dia] = (perDia[e.dia] || 0) + e.trimp; });
     const dies = Object.keys(perDia).sort();
     if (!dies.length) return [];
+    // Fatiga abans i després de cada sessió: ATL al final del dia = ATL0 · (1 − kA) + kA · (suma del dia), així que
+    // abans de la sessió = ATL0 · (1 − kA) + kA · (sessions anteriors del dia) i la sessió hi suma kA · càrrega.
+    const sessions = {};
+    entrenos.forEach(e => { if (e.dia <= fins) (sessions[e.dia] = sessions[e.dia] || []).push(e); });
     const out = [];
     let ctl = 0, atl = 0, ea = 0, ec = 0, i = 0;
     for (let dia = dies[0]; dia <= fins; dia = sumarDies(dia, 1), i++) {
       const t = perDia[dia] || 0;
       const ctl0 = ctl, atl0 = atl;
+      let acum = atl0 * (1 - kA);
+      (sessions[dia] || []).slice().sort((a, b) => (a.data < b.data ? -1 : 1)).forEach(e => {
+        const c = e.trimp > 0 ? e.trimp : 0;
+        e.atlAbans = acum; acum += kA * c; e.atlDespres = acum;
+      });
       ctl += (t - ctl) * kC;
       atl += (t - atl) * kA;
       ea = lA * t + (1 - lA) * ea;
@@ -130,12 +139,48 @@ var Model = (function () {
     return { dies, fiable: dies >= 42 };
   }
 
+  // ---------- consell del dia (davall de la gràfica de forma i fatiga) ----------
+  // TOTS els llindars del consell estan ací (decisió de Carles, 10/12/2026). TSB = frescor a l'inici del dia.
+  const CONSELL = {
+    TSB_FRESC: 5,             // TSB > 5 → fresc: pots apretar
+    TSB_EQUILIBRAT: -10,      // TSB > −10 → equilibrat: entrenament normal o de qualitat (com la regla de les sèries)
+    TSB_MOLT_CARREGAT: -30,   // TSB ≤ −30 → fatiga molt alta: descansa; entre −30 i −10 → fatiga alta: recuperació
+    DIES_POSADA_A_PUNT: 10,   // carrera d'ací a 3-10 dies → posada a punt
+    DIES_ABANS_DESCANS: 2,    // carrera d'ací a 1-2 dies → descans o activació suau
+    DIES_RECUPERACIO: 3,      // carrera fa 1-3 dies → recuperació
+  };
   function estatTsb(tsb) {
     if (tsb === null || tsb === undefined) return null;
-    if (tsb > 5) return 'fresc';
-    if (tsb >= -10) return 'equilibrat';
-    if (tsb >= -30) return 'carregat';
+    if (tsb > CONSELL.TSB_FRESC) return 'fresc';
+    if (tsb > CONSELL.TSB_EQUILIBRAT) return 'equilibrat';
+    if (tsb > CONSELL.TSB_MOLT_CARREGAT) return 'carregat';
     return 'moltCarregat';
+  }
+  // o: { serie, carreres, entrenos, hui }. Torna { clau, tsb, atl, carrera, dies, dura } o null sense dades de càrrega.
+  // Prioritat: dia de carrera → carrera d'ací a 1-2 dies → carrera fa 1-3 dies → posada a punt → frescor (TSB).
+  // Si estàs fresc o equilibrat però has fet una sortida dura (FC mitjana ≥ 168) els 2 dies anteriors, el consell baixa
+  // a entrenament normal (sense qualitat), igual que la regla de les sèries i el tempo.
+  function consell(o) {
+    const u = o.serie[o.serie.length - 1];
+    if (!u || u.dia !== o.hui) return null;
+    const base = { tsb: u.tsb, atl: u.atl };
+    const futures = (o.carreres || []).filter(c => c.dia >= o.hui);
+    const prox = futures.length ? futures[0] : null;
+    const dies = prox ? diesEntre(o.hui, prox.dia) : null;
+    const passades = (o.carreres || []).filter(c => c.dia < o.hui && diesEntre(c.dia, o.hui) <= CONSELL.DIES_RECUPERACIO);
+    const recent = passades.length ? passades[passades.length - 1] : null;
+    const amb = (clau, c) => Object.assign({ clau, carrera: c || null, dies: c ? diesEntre(o.hui, c.dia) : null }, base);
+    if (prox && dies === 0) return amb('diaCarrera', prox);
+    if (prox && dies <= CONSELL.DIES_ABANS_DESCANS) return amb('abansCarrera', prox);
+    if (recent) return amb('recuperacioCarrera', recent);
+    if (prox && dies <= CONSELL.DIES_POSADA_A_PUNT) return amb('posadaAPunt', prox);
+    const estat = estatTsb(u.tsb);
+    if (estat === 'moltCarregat') return amb('descansa');
+    if (estat === 'carregat') return amb('recuperacio');
+    const dura = [1, 2].map(n => sumarDies(o.hui, -n)).find(dia =>
+      (o.entrenos || []).some(e => e.dia === dia && e.tipus === 'Running' && e.fcMitja >= FC_DURA));
+    if (dura) return Object.assign(amb('normalSenseQualitat'), { dura });
+    return amb(estat === 'fresc' ? 'apreta' : 'normal');
   }
 
   // ---------- activitat fora dels entrenaments (últim dia complet amb dades) ----------
@@ -226,6 +271,8 @@ var Model = (function () {
       fcRepos: triar('fcRepos', p.fc_reposo_ref, fcReposAuto(diari || {}, hui), FC_REPOS_DEFECTE),
       lthr: null,
       ctlDies: num(p.ctl_dias) || 42, atlDies: num(p.atl_dias) || 7,
+      // buit = 12 ppm; 0 vol dir sense ajust
+      ajustAigua: num(p.ajust_fc_natacio) >= 0 && num(p.ajust_fc_natacio) !== null ? num(p.ajust_fc_natacio) : AJUST_AIGUA_DEFECTE,
       ritmeLlindar: null, fontRitme: null, fonts,
     };
     P.lthr = triar('lthr', p.lthr, lthrAuto(carreres || [], entrenos || [], hui), null);
@@ -284,7 +331,12 @@ var Model = (function () {
   // rTSS i sRPE es passen a TRIMP amb una calibració PERSONAL (sessions que tenen les dues mesures).
   const ESPORTS_EQUIP = ['Basketball', 'Soccer', 'Handball', 'Volleyball', 'Rugby', 'AustralianFootball', 'AmericanFootball'];
   const FC_POC_FIABLE = ['Swimming']; // sensor òptic a l'aigua; i la FC és més baixa per al mateix esforç
-  const MIN_CAL = { tipus: 3, ritme: 10, rpe: 6 };
+  // A l'aigua la FC màxima és més baixa que corrent (Olstad i col. 2019: −7 ppm en nadadors d'elit; DiCarlo i col.
+  // 1991: −12 ppm en nadadors de fitness). La càrrega de natació es calcula amb FC màx − ajust (paràmetre
+  // ajust_fc_natacio, editable; 12 per defecte). Si la FC mitjana a l'aigua és tan baixa que seria gairebé de
+  // repòs (FCr < 0,2), es considera un error del sensor i la càrrega s'estima sense FC.
+  const AJUST_AIGUA_DEFECTE = 12, FCR_MIN_AIGUA = 0.2;
+  const MIN_CAL = { tipus: 3, ritme: 10, rpe: 6, rpeValors: 3 };
   const SEMBLANTS = { Hiking: 'Walking', Walking: 'Hiking' };
   function mediana(a) {
     if (!a.length) return null;
@@ -293,10 +345,34 @@ var Model = (function () {
   }
 
   // Banister (1991), home: min · HRr · 0,64 · e^(1,92·HRr), HRr = (FC mitjana − FC repòs) / (FC màx − FC repòs) ∈ [0, 1]
-  function trimpBanister(min, fc, P) {
+  // ajust (ppm, opcional): es resta a la FC màx (natació)
+  function fcr(fc, P, ajust) {
+    return Math.max(0, Math.min(1, (fc - P.fcRepos) / (P.fcMax - (ajust || 0) - P.fcRepos)));
+  }
+  function trimpBanister(min, fc, P, ajust) {
     if (!(min > 0) || !(fc > 0)) return null;
-    const hrr = Math.max(0, Math.min(1, (fc - P.fcRepos) / (P.fcMax - P.fcRepos)));
+    const hrr = fcr(fc, P, ajust);
     return min * hrr * 0.64 * Math.exp(1.92 * hrr);
+  }
+  // FC de la sessió que es pot fer servir per a la càrrega (a l'aigua, amb l'ajust i el filtre d'error del sensor)
+  function esAigua(e) { return FC_POC_FIABLE.indexOf(e.tipus) >= 0; }
+  function fcUtil(e, P) {
+    if (!(e.fcMitja > 0)) return false;
+    return !esAigua(e) || fcr(e.fcMitja, P, P.ajustAigua) >= FCR_MIN_AIGUA;
+  }
+  // Corba personal RPE → TRIMP/min: ln(TRIMP/min) = a + b · RPE, ajustada (mínims quadrats) amb les teues sessions
+  // que tenen FC i RPE. Exponencial com Banister: cada punt d'RPE multiplica la càrrega per minut per e^b.
+  function ajustarCorbaRpe(punts) {
+    const n = punts.length;
+    if (n < MIN_CAL.rpe || new Set(punts.map(p => p[0])).size < MIN_CAL.rpeValors) return null;
+    const xs = punts.map(p => p[0]), ys = punts.map(p => Math.log(p[1]));
+    const mx = mitjana(xs), my = mitjana(ys);
+    const sxx = xs.reduce((s, x) => s + (x - mx) * (x - mx), 0);
+    const b = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / sxx;
+    const a = my - b * mx;
+    const sst = ys.reduce((s, y) => s + (y - my) * (y - my), 0);
+    const r2 = sst > 0 ? 1 - ys.reduce((s, y, i) => s + Math.pow(y - (a + b * xs[i]), 2), 0) / sst : null;
+    return { a, b, n, r2, perMinut: (rpe) => Math.exp(a + b * rpe) };
   }
   // rTSS: hores · IF² · 100, IF = velocitat / velocitat de llindar = ritme de llindar / ritme (sense correcció de pendent)
   function rtss(min, ritme, P) {
@@ -306,26 +382,28 @@ var Model = (function () {
   }
 
   function calibrar(entrenos, rpe, P, hui) {
-    const perTipus = {}, rRitme = [], rRpe = [], general = [];
+    const perTipus = {}, rRitme = [], pRpe = [], general = [];
     entrenos.forEach(e => {
-      if (e.dia > hui || FC_POC_FIABLE.indexOf(e.tipus) >= 0) return;
-      const t = trimpBanister(e.durada, e.fcMitja, P);
+      if (e.dia > hui || !fcUtil(e, P)) return;
+      const aigua = esAigua(e);
+      const t = trimpBanister(e.durada, e.fcMitja, P, aigua ? P.ajustAigua : 0);
       if (t === null) return;
       (perTipus[e.tipus] = perTipus[e.tipus] || []).push(t / e.durada);
+      if (aigua) return; // la natació només dona la seua TRIMP/min típica
       if (e.dia >= sumarDies(hui, -365)) {
         general.push(t / e.durada);
         const r = e.tipus === 'Running' ? rtss(e.durada, e.ritme, P) : null;
         if (r > 0) rRitme.push(t / r);
       }
       const x = rpe[e.id];
-      if (x && x.rpe > 0 && e.dia >= sumarDies(hui, -180)) rRpe.push(t / (x.rpe * e.durada));
+      if (x && x.rpe > 0 && t > 0 && e.dia >= sumarDies(hui, -180)) pRpe.push([x.rpe, t / e.durada]);
     });
-    const cal = { perTipus: {}, kRitme: null, kRpe: null, general: null, nRpe: rRpe.length, minRpe: MIN_CAL.rpe };
+    const cal = { perTipus: {}, kRitme: null, corbaRpe: null, general: null, nRpe: pRpe.length, minRpe: MIN_CAL.rpe };
     Object.keys(perTipus).forEach(k => {
       if (perTipus[k].length >= MIN_CAL.tipus) cal.perTipus[k] = { valor: mediana(perTipus[k]), n: perTipus[k].length };
     });
     if (rRitme.length >= MIN_CAL.ritme) cal.kRitme = { valor: mediana(rRitme), n: rRitme.length };
-    if (rRpe.length >= MIN_CAL.rpe) cal.kRpe = { valor: mediana(rRpe), n: rRpe.length };
+    cal.corbaRpe = ajustarCorbaRpe(pRpe);
     if (general.length >= MIN_CAL.tipus) cal.general = { valor: mediana(general), n: general.length };
     cal.equip = cal.perTipus.Basketball || null;
     return cal;
@@ -340,13 +418,14 @@ var Model = (function () {
       e.rpe = x && x.rpe !== null && x.rpe !== undefined ? x.rpe : null;
       e.srpe = e.rpe !== null && e.durada > 0 ? e.rpe * e.durada : null;
       if (e.trimpServidor === undefined) e.trimpServidor = e.trimp;
-      const aigua = FC_POC_FIABLE.indexOf(e.tipus) >= 0;
-      const tFc = trimpBanister(e.durada, e.fcMitja, P);
+      const aigua = esAigua(e);
+      const tFc = fcUtil(e, P) ? trimpBanister(e.durada, e.fcMitja, P, aigua ? P.ajustAigua : 0) : null;
       const tR = e.tipus === 'Running' && tFc === null ? rtss(e.durada, e.ritme, P) : null;
       let c = null, m = null, font = null;
-      if (tFc !== null && !(aigua && e.srpe !== null && cal.kRpe)) { c = tFc; m = 'fc'; }
+      // Ordre: FC (amb l'ajust a l'aigua) → ritme (córrer sense FC) → RPE (corba personal) → TRIMP/min típica de l'esport
+      if (tFc !== null) { c = tFc; m = 'fc'; }
       else if (tR !== null && cal.kRitme) { c = tR * cal.kRitme.valor; m = 'ritme'; font = cal.kRitme; }
-      else if (e.srpe !== null && cal.kRpe) { c = e.srpe * cal.kRpe.valor; m = 'rpe'; font = cal.kRpe; }
+      else if (e.rpe !== null && e.durada > 0 && cal.corbaRpe) { c = e.durada * cal.corbaRpe.perMinut(e.rpe); m = 'rpe'; font = cal.corbaRpe; }
       else if (e.durada > 0) {
         const f = cal.perTipus[e.tipus] || cal.perTipus[SEMBLANTS[e.tipus]] || (ESPORTS_EQUIP.indexOf(e.tipus) >= 0 ? cal.equip : null) || cal.general;
         if (f) {
@@ -357,9 +436,12 @@ var Model = (function () {
       e.carrega = c === null ? null : Math.round(c * 10) / 10;
       e.metode = m; e.fontCarrega = font;
       e.estimat = m !== null && m !== 'fc';
-      e.fcAigua = aigua && m === 'fc';
+      e.fcAigua = aigua && m === 'fc';                       // FC de natació amb l'ajust
+      e.fcDescartada = aigua && e.fcMitja > 0 && m !== 'fc';  // FC a l'aigua massa baixa: error del sensor
       e.trimp = e.carrega;
-      e.intensitat = intensitatRpe(e.rpe) || (aigua ? null : intensitatFc(e.fcMitja, P));
+      // A l'aigua, la FC es passa a la FC «equivalent en terra» amb la mateixa FCr (= zones amb la FC màx de natació)
+      const fcZona = aigua && m === 'fc' ? P.fcRepos + fcr(e.fcMitja, P, P.ajustAigua) * (P.fcMax - P.fcRepos) : e.fcMitja;
+      e.intensitat = intensitatRpe(e.rpe) || (m === 'fc' ? intensitatFc(fcZona, P) : null);
     });
     return cal;
   }
@@ -873,6 +955,6 @@ var Model = (function () {
   return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment,
            setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, suggeriments, planificatFet,
            parametres, zonesFc, intensitatFc, intensitatRpe, trimpBanister, rtss, ritmeLlindarRiegel, calibrar, carregues,
-           preparacio, diesTaper, plaTaper, projectarTsb, fiabilitatCtl, mediana };
+           preparacio, diesTaper, plaTaper, projectarTsb, fiabilitatCtl, mediana, consell, CONSELL, ajustarCorbaRpe };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

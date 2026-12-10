@@ -37,7 +37,7 @@ var UI = (function () {
     if (e.fcMitja) parts.push(F.t(T.entreno.lpm, { n: F.num(e.fcMitja) }));
     if (e.desnivell) parts.push(F.t(T.entreno.desnivell, { n: F.num(e.desnivell) }));
     if (e.rpe !== null && e.rpe !== undefined) parts.push(F.t(T.entreno.rpe, { n: e.rpe }));
-    const metode = e.fcAigua && (e.rpe === null || e.rpe === undefined) ? T.entreno.fcAigua
+    const metode = e.fcDescartada ? T.entreno.fcDescartada : e.fcAigua ? T.entreno.fcAigua
       : e.metode ? T.entreno.metodes[e.metode] : e.trimp === null ? T.entreno.senseCarrega : '';
     const quan = F.diaRelatiu(e.dia, hui) + ' ' + F.aLes(e.hora);
     return `<button type="button" class="entreno" style="--c:${sp.color}" data-rpe-entreno="${F.esc(e.id)}">

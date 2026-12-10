@@ -22,8 +22,8 @@ var VistaInici = (function () {
       ${rel ? `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_TSB[rel]}"></span>${F.esc(TI.tsbRelatiu[rel])}</div>
         <div class="muted">${F.esc(F.t(TI.tsbBase, { b: F.signe(mT.base, 0) }))}</div>` : ''}
       <div class="xifres">
-        <div class="xifra"><div class="v">${F.num(u.ctl0)}</div><div class="l">${F.esc(TI.forma)}</div></div>
-        <div class="xifra"><div class="v">${F.num(u.atl0)}</div><div class="l">${F.esc(TI.atl)}</div></div>
+        <div class="xifra"><div class="v">${F.num(u.ctl)}</div><div class="l">${F.esc(TI.forma)}</div></div>
+        <div class="xifra"><div class="v">${F.num(u.atl)}</div><div class="l">${F.esc(TI.atl)}</div></div>
         <div class="xifra"><div class="v">${F.num(u.trimp)}</div><div class="l">${F.esc(TI.carregaHui)}</div></div>
       </div>
       ${fi.fiable ? '' : `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(F.t(TI.ctlPocFiable, { n: fi.dies }))}</div>`}
@@ -115,7 +115,7 @@ var VistaInici = (function () {
     const pendents = e.dades.entrenos.filter(x => x.dia >= ahir && x.dia <= e.hui && (x.rpe === null || x.rpe === undefined)).reverse();
     if (!pendents.length) return '';
     const TI = T.inici, c = e.cal;
-    const cal = c.kRpe ? F.t(TI.rpeCalibrat, { n: c.kRpe.n, k: F.num(c.kRpe.valor, 2) }) : F.t(TI.rpeCalibracio, { n: c.nRpe, min: c.minRpe });
+    const cal = c.corbaRpe ? F.t(TI.rpeCalibrat, { n: c.corbaRpe.n, f: F.num(Math.exp(c.corbaRpe.b), 2) }) : F.t(TI.rpeCalibracio, { n: c.nRpe, min: c.minRpe });
     return `<section class="card" aria-labelledby="h-rpe">
       <h2 id="h-rpe">${F.esc(TI.rpePendents)}</h2>
       ${pendents.map(x => UI.filaEntreno(x, e.hui)).join('')}
@@ -219,22 +219,59 @@ var VistaInici = (function () {
 
   function targetesGrafics() {
     return `<section class="card" aria-labelledby="h-g1"><h2 id="h-g1">${F.esc(T.inici.graficCarrega)}</h2>
-        <div id="ll-carrega"></div><div id="g-carrega"></div></section>
+        <div id="fatiga-actual"></div><div id="ll-carrega"></div><div id="g-carrega"></div></section>
+      <section class="card" aria-labelledby="h-consell" id="targeta-consell" hidden></section>
       <section class="card" aria-labelledby="h-g2"><h2 id="h-g2">${F.esc(T.inici.graficTsb)}</h2><div id="g-tsb"></div></section>
       <section class="card" aria-labelledby="h-g3"><h2 id="h-g3">${F.esc(T.inici.graficSetmanal)}</h2>
         <div id="ll-setmanal"></div><div id="g-setmanal"></div><div id="t-setmanal"></div></section>`;
+  }
+
+  // Fatiga d'ara (final de hui, amb el que hages fet hui; si no has entrenat, ja ha baixat)
+  function pintarFatigaActual(e) {
+    const u = e.serie[e.serie.length - 1], TI = T.inici;
+    if (!u || u.dia !== e.hui) return;
+    const fet = u.trimp > 0 ? F.t(TI.fatigaHuiFet, { n: F.num(u.trimp) }) : TI.fatigaHuiRes;
+    document.getElementById('fatiga-actual').innerHTML = `<div class="fatiga-actual">
+      <div class="hero" style="color:var(--e-basketball)">${F.num(u.atl)}</div>
+      <div><div class="t">${F.esc(TI.fatigaActual)}</div><div class="muted">${F.esc(F.t(TI.fatigaActualDet, { ctl: F.num(u.ctl), fet }))}</div></div></div>`;
+  }
+
+  // Consell per a hui segons la frescor i les carreres (llindars a Model.CONSELL)
+  function pintarConsell(e) {
+    const c = Model.consell({ serie: e.serie, carreres: e.dades.carreres, entrenos: e.dades.entrenos, hui: e.hui });
+    const cont = document.getElementById('targeta-consell');
+    if (!c) { cont.hidden = true; return; }
+    const TC = T.inici.consell;
+    const z2 = e.P.zones[1] ? e.P.zones[1].max : '';
+    const perque = [F.t(TC.perque, { atl: F.num(c.atl), tsb: F.signe(c.tsb, 0) })];
+    if (c.carrera) {
+      const n = Math.abs(c.dies);
+      const quan = c.dies === 0 ? TC.quanHui : c.dies > 0 ? (n === 1 ? TC.quanFutur1 : F.t(TC.quanFutur, { n })) : (n === 1 ? TC.quanPassat1 : F.t(TC.quanPassat, { n }));
+      perque.push(F.t(TC.perqueCarrera, { nom: c.carrera.nom, quan }));
+    }
+    if (c.dura) {
+      const x = e.dades.entrenos.filter(s => s.dia === c.dura && s.tipus === 'Running').sort((a, b) => b.fcMitja - a.fcMitja)[0];
+      perque.push(F.t(TC.perqueDura, { data: F.dataSenseDia(c.dura), fc: x ? F.num(x.fcMitja) : '' }));
+    }
+    cont.hidden = false;
+    cont.innerHTML = `<h2 id="h-consell">${F.esc(TC.titol)}</h2>
+      <p class="consell-text">${F.esc(F.t(TC.textos[c.clau], { z2 }))}</p>
+      <p class="muted">${F.esc(perque.join(' · '))}</p>
+      ${UI.comEsCalcula(TC.explica)}`;
   }
 
   function pintarGrafics(e) {
     const serie = e.serie.slice(-90);
     if (!serie.length) return;
     const etiquetes = serie.map(x => x.dia);
+    pintarFatigaActual(e);
+    pintarConsell(e);
     const forma = { nom: T.inici.forma, color: 'var(--e-running)', valors: serie.map(x => x.ctl) };
     const fatiga = { nom: T.inici.atl, color: 'var(--e-basketball)', valors: serie.map(x => x.atl) };
     document.getElementById('ll-carrega').innerHTML = G.llegenda([forma, fatiga]);
     G.linies(document.getElementById('g-carrega'), {
       etiquetes, series: [Object.assign({}, forma, { nom: 'CTL' }), Object.assign({}, fatiga, { nom: 'ATL' })],
-      format: v => F.num(v), formatX: F.dataMinima, alt: 190,
+      format: v => F.num(v), formatX: F.dataMinima, alt: 190, marcarUltim: [1],
       descripcio: T.inici.graficCarrega,
       tooltip: i => `<b>${F.esc(F.dataCurta(etiquetes[i]))}</b>
         <div><i style="background:${forma.color}"></i>${F.esc(forma.nom)}: <b>${F.num(serie[i].ctl)}</b></div>

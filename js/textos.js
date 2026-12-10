@@ -98,11 +98,14 @@ var T = {
       "Totes les sessions es mesuren en la mateixa unitat, el TRIMP de Banister (1991): minuts × FCr × 0,64 × e^(1,92 × FCr), " +
       "on FCr = (FC mitjana − FC en repòs) / (FC màx − FC en repòs). Si una sessió no té FC fiable: córrer → rTSS " +
       "(hores × IF² × 100, IF = ritme de llindar / ritme), passat a TRIMP amb la teua relació mediana entre els dos en les " +
-      "carreres de l'últim any que tenen FC; amb RPE → sRPE de Foster (RPE × minuts), passat a TRIMP amb la teua relació mediana " +
-      "(calen 6 sessions amb FC i RPE); si no hi ha res d'això → minuts × el teu TRIMP per minut mitjà d'eixe esport (bàsquet i " +
-      "futbol no porten FC: s'estimen així o amb l'RPE). La natació usa l'RPE si el tens, perquè la FC del canell a l'aigua és poc fiable. " +
+      "carreres de l'últim any que tenen FC; amb RPE → minuts × TRIMP per minut de la teua corba RPE (exponencial, com Banister: " +
+      "ajustada amb les teues sessions que tenen FC i RPE; calen 6); si no hi ha res d'això → minuts × el teu TRIMP per minut mitjà " +
+      "d'eixe esport (bàsquet i futbol no porten FC: s'estimen així o amb l'RPE). Natació: a l'aigua la FC màxima és uns 7-12 ppm " +
+      "més baixa (Olstad i col. 2019; DiCarlo i col. 1991), així que es fa servir la FC amb la FC màx menys l'ajust de natació " +
+      "(12 ppm, editable a Paràmetres); si la FC mitjana és tan baixa que seria gairebé de repòs, es pren com un error del sensor. " +
       "Les càrregues estimades porten *. La forma (CTL) és la mitjana exponencial de 42 dies i la fatiga (ATL) la de 7, " +
-      "calculades per a cada dia del calendari (els dies sense entrenar compten 0). La frescor (TSB) és CTL − ATL a l'inici del " +
+      "calculades per a cada dia del calendari (els dies sense entrenar compten 0, així que la fatiga baixa quan descanses). " +
+      "Forma i fatiga es mostren com estan ara (amb el que has fet hui). La frescor (TSB) és CTL − ATL a l'inici del " +
       "dia. Per a l'estat de preparació no es jutja amb llindars fixos: es compara amb el teu TSB dels últims 150 dies i només es marca una baixada gran " +
       "(més de 1,2 desviacions, escala de Hopkins 2009). L'única excepció és la regla de les sèries i el tempo (TSB per damunt de −10, " +
       "decisió teua). Els paràmetres (FC màx, FC en repòs, LTHR) són automàtics si els deixes buits. La ràtio aguda:crònica és només informativa: la seua relació amb les " +
@@ -161,9 +164,9 @@ var T = {
     rpePendents: 'Com van anar?',
     rpePendentsAjuda:
       "Toca cada entrenament per a posar-li l'esforç percebut (RPE). Servix per a calcular la càrrega quan no hi ha FC " +
-      '(bàsquet, futbol, natació) i per a calibrar-la amb la teua FC.',
+      '(bàsquet, futbol) i per a calibrar-la amb la teua FC.',
     rpeCalibracio: "Calibració de l'RPE: {n} de {min} sessions amb FC i RPE.",
-    rpeCalibrat: "RPE calibrat amb {n} sessions: 1 punt d'RPE × min ≈ {k} TRIMP.",
+    rpeCalibrat: "RPE calibrat amb {n} sessions: cada punt d'RPE multiplica la càrrega per minut per {f}.",
 
     activitat: 'Activitat diària',
     passosFora: "Passos fora d'entrenaments",
@@ -194,6 +197,38 @@ var T = {
       "amb el teu TRIMP per minut d'eixe esport: compara-les amb prudència. Toca un sector o una fila per a veure'n el detall.",
 
     graficCarrega: 'Forma i fatiga · 90 dies',
+    fatigaActual: 'Fatiga actual (hui)',
+    fatigaActualDet: 'Forma {ctl} · hui {fet}',
+    fatigaHuiFet: 'has entrenat {n} TRIMP',
+    fatigaHuiRes: 'sense entrenar: la fatiga baixa',
+    consell: {
+      titol: 'Consell per a hui',
+      textos: {
+        descansa: 'Hauries de descansar hui.',
+        recuperacio: 'Fes una sessió de recuperació: rodatge suau Z1-Z2 (fins a {z2} ppm), nadar suau o mobilitat.',
+        normal: 'Pots fer un entrenament normal o de qualitat.',
+        normalSenseQualitat: 'Pots fer un entrenament normal, però deixa la qualitat per a un altre dia.',
+        apreta: 'Pots apretar: bon dia per a sèries o una tirada llarga.',
+        posadaAPunt: 'Prioritza la posada a punt: baixa el volum i mantín una mica d\'intensitat (ritme de carrera curt).',
+        abansCarrera: 'Descans o activació suau (15-20 min tranquils amb unes quantes acceleracions curtes), encara que estigues fresc.',
+        diaCarrera: 'Hui és el dia de la carrera: escalfa bé i a gaudir-la.',
+        recuperacioCarrera: 'Recuperació després de la carrera: descans o activitat molt suau.',
+      },
+      perque: 'Fatiga {atl} · frescor {tsb}',
+      perqueCarrera: '{nom} {quan}',
+      perqueDura: 'sortida dura el {data} ({fc} ppm)',
+      quanFutur: "d'ací a {n} dies",
+      quanFutur1: 'demà',
+      quanHui: 'hui',
+      quanPassat: 'fa {n} dies',
+      quanPassat1: 'ahir',
+      explica:
+        "Consell automàtic segons la frescor (TSB a l'inici del dia) i el calendari de carreres. Ordre: dia de carrera → carrera " +
+        "d'ací a 1-2 dies (descans o activació) → carrera fa 1-3 dies (recuperació) → carrera d'ací a 3-10 dies (posada a " +
+        "punt) → frescor: TSB ≤ −30 descansa, de −30 a −10 recuperació, per damunt de −10 normal o de qualitat, per damunt " +
+        "de +5 pots apretar. Si has fet una sortida a córrer amb FC mitjana ≥ 168 els 2 dies anteriors, no proposa qualitat. " +
+        "Els llindars són decisió teua, no d'un estudi: Friel considera que entre −10 i −30 és el normal d'un bloc de càrrega.",
+    },
     graficTsb: 'Frescor (TSB) · 90 dies',
     graficSetmanal: 'Càrrega setmanal · 12 setmanes',
     taulaSetmanal: 'Veure la taula',
@@ -417,7 +452,10 @@ var T = {
       fc: '', ritme: 'càrrega estimada pel ritme', rpe: 'càrrega estimada per RPE', tipus: 'càrrega estimada per durada',
       semblant: 'càrrega estimada per durada', equip: 'càrrega estimada per durada', general: 'càrrega estimada per durada',
     },
-    fcAigua: "FC a l'aigua (poc fiable): posa l'RPE",
+    fcAigua: "FC amb l'ajust de natació",
+    fcDescartada: "FC a l'aigua massa baixa (error del sensor): no es fa servir",
+    detallCarrega: 'Càrrega: {c} TRIMP{m}',
+    detallFatiga: 'Fatiga: {abans} abans → {despres} després (+{puja})',
     senseCarrega: 'sense càrrega (falta la durada)',
     rpe: 'RPE {n}',
     posaRpe: "Toca per a posar l'esforç percebut (RPE)",
@@ -475,6 +513,8 @@ var T = {
     ritme: 'Ritme de llindar (min:s per km)',
     ritmeRiegel: 'Buit = estimat amb Riegel (1981) a partir de {nom} ({temps} en {dist} km): {r}.',
     ritmeSense: 'Buit = sense estimació. Afig una carrera amb la marca anterior o el resultat per a poder estimar-lo.',
+    ajustAigua: 'Ajust de natació (ppm)',
+    ajustAiguaAjuda: "A l'aigua la FC màxima és uns 7-12 ppm més baixa que corrent (Olstad i col. 2019; DiCarlo i col. 1991, nadadors de fitness: 12). La càrrega de natació es calcula amb FC màx − este ajust. Buit = 12; 0 = sense ajust.",
     metode: 'Zones de FC',
     metodes: { karvonen: 'FC de reserva (Karvonen)', lthr: "% de l'LTHR (Friel)" },
     metodeAjuda: "Per a fer servir les zones per LTHR cal una LTHR (posada a mà o calculada d'una carrera). Si no n'hi ha, l'app usa Karvonen.",
@@ -487,6 +527,7 @@ var T = {
     errors: {
       fcMax: 'La FC màxima ha de ser un número de 150 a 230.',
       fcRepos: 'La FC en repòs ha de ser un número de 30 a 90.',
+      ajustAigua: "L'ajust de natació ha de ser un número de 0 a 25.",
       lthr: "L'LTHR ha de ser un número de 120 a 220 i menor que la FC màxima.",
       ritme: 'Escriu el ritme com 4:30 (minuts:segons per km).',
       metode: "Per a fer servir les zones per LTHR cal una LTHR: posa-la a mà o registra una carrera de 50 a 70 min.",

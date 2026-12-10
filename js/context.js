@@ -28,17 +28,27 @@ var Context = (function () {
         : 'no mesurada (cal una prova de 30 min o una carrera de 50-70 min)') + '; ritme de llindar ' + (P.ritmeLlindar ? ritme(P.ritmeLlindar) +
       (P.fontRitme && P.fontRitme.tipus === 'riegel' ? ' (estimat amb Riegel a partir de ' + P.fontRitme.nom + ')' : ' (configurat)') : 'desconegut') +
       '. Zones FC (' + (P.metodeZones === 'lthr' ? '% LTHR, Friel' : 'Karvonen, FC de reserva') + '): ' + zones + '.');
-    L.push("Càrrega de cada sessió = TRIMP de Banister amb FC; si no hi ha FC fiable: córrer → rTSS calibrat a TRIMP; amb RPE → sRPE " +
-      "(RPE × min) calibrat a TRIMP; si no, minuts × TRIMP/min mitjà d'eixe esport. Les sessions estimades es marquen.");
+    L.push("Càrrega de cada sessió = TRIMP de Banister amb FC (natació: FC màx − " + P.ajustAigua + " ppm, perquè a l'aigua la FC és més baixa; " +
+      "si la FC a l'aigua és gairebé de repòs, es descarta com a error del sensor); si no hi ha FC fiable: córrer → rTSS calibrat a TRIMP; " +
+      "amb RPE → minuts × TRIMP/min de la corba personal RPE (exponencial, ajustada amb les sessions amb FC i RPE); si no, minuts × " +
+      "TRIMP/min mitjà d'eixe esport. Les sessions estimades es marquen.");
 
     // Càrrega
     const u = e.serie.length ? e.serie[e.serie.length - 1] : null;
     if (u) {
       const fi = Model.fiabilitatCtl(e.serie);
       L.push('', '# Càrrega hui');
-      L.push('CTL (forma, 42 d) ' + r0(u.ctl0) + '; ATL (fatiga, 7 d) ' + r0(u.atl0) + '; TSB (forma-fatiga, inici del dia) ' + r0(u.tsb) +
+      L.push('Ara (final de hui, amb el que ha fet hui): CTL (forma, 42 d) ' + r0(u.ctl) + '; ATL (fatiga actual, 7 d) ' + r0(u.atl) +
+        '. A l\'inici del dia: CTL ' + r0(u.ctl0) + ', ATL ' + r0(u.atl0) + '; TSB (forma-fatiga, inici del dia) ' + r0(u.tsb) +
         '; ràtio aguda:crònica EWMA 7/28 ' + (u.acwr === null ? '—' : r1(u.acwr)) + " (només informativa, no s'usa per a decidir)." +
         (fi.fiable ? '' : ' Atenció: només ' + fi.dies + " dies d'historial, la CTL encara no és fiable."));
+    }
+    const cs = Model.consell({ serie: e.serie, carreres: d.carreres, entrenos: d.entrenos, hui });
+    if (cs) {
+      L.push("Consell de l'app per a hui (" + cs.clau + "): " + F.t(T.inici.consell.textos[cs.clau], { z2: P.zones[1] ? P.zones[1].max : '' }) +
+        (cs.carrera ? ' Carrera: ' + cs.carrera.nom + ' (' + cs.carrera.dia + ').' : '') +
+        " Llindars: TSB ≤ " + Model.CONSELL.TSB_MOLT_CARREGAT + ' descansa, ≤ ' + Model.CONSELL.TSB_EQUILIBRAT + ' recuperació, > ' +
+        Model.CONSELL.TSB_FRESC + ' apretar; carrera en ≤ ' + Model.CONSELL.DIES_POSADA_A_PUNT + ' dies posada a punt.');
     }
 
     // Estat de preparació

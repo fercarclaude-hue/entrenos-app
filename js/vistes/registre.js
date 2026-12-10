@@ -43,6 +43,18 @@ var Registre = (function () {
     });
   }
 
+  // ---------- detall d'un entrenament: càrrega i fatiga abans / després ----------
+  function detallCarrega(x) {
+    const TE = T.entreno;
+    if (!(x.carrega > 0)) return '';
+    const metode = x.fcDescartada ? TE.fcDescartada : x.fcAigua ? TE.fcAigua : x.metode && TE.metodes[x.metode] ? TE.metodes[x.metode] : '';
+    const linies = [F.t(TE.detallCarrega, { c: F.num(x.carrega), m: metode ? ' · ' + metode : '' })];
+    if (x.atlAbans !== undefined && x.atlDespres !== undefined) {
+      linies.push(F.t(TE.detallFatiga, { abans: F.num(x.atlAbans, 1), despres: F.num(x.atlDespres, 1), puja: F.num(x.atlDespres - x.atlAbans, 1) }));
+    }
+    return `<div class="detall-sessio">${linies.map(l => `<p>${F.esc(l)}</p>`).join('')}</div>`;
+  }
+
   // ---------- RPE d'un entrenament ----------
   function rpe(e, x) {
     if (!x) return;
@@ -50,7 +62,7 @@ var Registre = (function () {
     const quan = [F.diaRelatiu(x.dia, e.hui) + ' ' + F.aLes(x.hora), x.durada ? F.durada(x.durada) : ''].filter(Boolean).join(' · ');
     UI.formulari({
       titol: TR.titol,
-      cos: `<p class="rpe-sessio"><span aria-hidden="true">${sp.icona}</span> <b>${F.esc(sp.nom)}</b> · ${F.esc(quan)}</p>
+      cos: `<p class="rpe-sessio"><span aria-hidden="true">${sp.icona}</span> <b>${F.esc(sp.nom)}</b> · ${F.esc(quan)}</p>${detallCarrega(x)}
         <fieldset><legend>${F.esc(TR.pregunta)}</legend>
         <div class="llista-rpe">${TR.escala.map((t, v) => `<label><input type="radio" name="rpe" value="${v}"${x.rpe === v ? ' checked' : ''}>
           <span><b>${v}</b>${t ? F.esc(t) : ''}</span></label>`).join('')}</div>
@@ -115,6 +127,10 @@ var Registre = (function () {
       <input type="text" id="pr-ritme" name="ritme" inputmode="text" autocomplete="off" placeholder="${riegel ? F.esc(mmss(riegel.ritme * 60)) : '4:30'}"
         value="${p.ritme_llindar_s > 0 ? mmss(p.ritme_llindar_s) : ''}">
       <p class="ajuda">${F.esc(riegel ? F.t(TP.ritmeRiegel, { nom: riegel.nom, temps: F.temps(riegel.seg), dist: F.num(riegel.dist, 1), r: F.ritme(riegel.ritme) }) : TP.ritmeSense)}</p>
+      <label for="pr-aigua">${F.esc(TP.ajustAigua)}</label>
+      <input type="text" id="pr-aigua" name="ajust_fc_natacio" inputmode="numeric" autocomplete="off" placeholder="12"
+        value="${p.ajust_fc_natacio !== undefined && p.ajust_fc_natacio !== '' && p.ajust_fc_natacio !== null ? F.esc(String(p.ajust_fc_natacio)) : ''}">
+      <p class="ajuda">${F.esc(TP.ajustAiguaAjuda)}</p>
       <fieldset><legend>${F.esc(TP.metode)}</legend>
         <div class="segmentat">${['karvonen', 'lthr'].map(m => `<label><input type="radio" name="metode" value="${m}"${m === P.metodeZones ? ' checked' : ''}><span>${F.esc(TP.metodes[m])}</span></label>`).join('')}</div>
         <p class="ajuda">${F.esc(TP.metodeAjuda)}</p></fieldset>
@@ -148,9 +164,11 @@ var Registre = (function () {
       const textRitme = el.ritme.value.trim(), seg = textRitme ? llegirRitme(textRitme) : 0;
       if (seg === null) { ctl.error(E.ritme); el.ritme.focus(); return; }
       if (x.metode === 'lthr' && !x.lthr) { ctl.error(E.metode); return; }
+      const textAigua = el.ajust_fc_natacio.value.trim(), aigua = textAigua === '' ? 12 : Number(textAigua);
+      if (!(Number.isInteger(aigua) && aigua >= 0 && aigua <= 25)) { ctl.error(E.ajustAigua); el.ajust_fc_natacio.focus(); return; }
       await enviar(ctl, 'desar_params', { params: {
         fc_max: x.max.manual ? x.fcMax : 0, fc_reposo_ref: x.rep.manual ? x.fcRepos : 0, lthr: x.lt.manual ? x.lthr : 0,
-        ritme_llindar_s: seg, metode_zones: x.metode || 'karvonen',
+        ritme_llindar_s: seg, metode_zones: x.metode || 'karvonen', ajust_fc_natacio: aigua,
       } }, 'params', TP.desat);
     }
   }

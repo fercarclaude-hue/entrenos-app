@@ -119,6 +119,15 @@ var G = (function () {
       el('path', { d: dd, class: 'g-linia', style: `stroke:${s.color}` }, m.svg);
     });
 
+    // marcarUltim: [índexs de sèrie] → punt fix a l'últim valor (p. ex. la fatiga de hui)
+    (o.marcarUltim || []).forEach(k => {
+      const s = o.series[k];
+      if (!s) return;
+      let i = s.valors.length - 1;
+      while (i >= 0 && (s.valors[i] === null || !isFinite(s.valors[i]))) i--;
+      if (i >= 0) el('circle', { cx: xs(i), cy: m.y(s.valors[i]), r: 5, class: 'g-punt-fix', style: `fill:${s.color}` }, m.svg);
+    });
+
     if (directa) {
       const etis = o.series.map(s => {
         let i = s.valors.length - 1;
