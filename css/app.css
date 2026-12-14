@@ -502,3 +502,63 @@ details.com.detall summary::before { content: "›"; border: 0; width: 12px; fon
 details.com.detall[open] summary::before { transform: rotate(90deg); }
 details.com.detall .marcadors { margin-top: 4px; }
 details.com.detall + details.com { margin-top: 4px; }
+
+/* ---------- Inici: titular, mesurador i barra per esport ---------- */
+.card.avui { padding: 18px 18px 16px; }
+.card .etq-hero { font-size: var(--fs-s); font-weight: 600; color: var(--ink-2); margin-bottom: 10px; }
+.avui .avui-principal .t { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.mesurador { margin: 0 auto; max-width: 260px; position: relative; text-align: center; }
+.mesurador svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mesurador path { fill: none; stroke-linecap: round; }
+.m-pista { stroke: var(--surface-3); stroke-width: 14; }
+.m-zona { stroke-width: 14; stroke-linecap: butt !important; }
+.m-pitjor { stroke: color-mix(in srgb, var(--critical) 30%, transparent); }
+.m-normal { stroke: color-mix(in srgb, var(--ink) 14%, transparent); }
+.m-millor { stroke: color-mix(in srgb, var(--good) 30%, transparent); }
+.m-valor { stroke: var(--accent); stroke-width: 6; stroke-dashoffset: 0; animation: omplir .9s cubic-bezier(.2, .8, .2, 1); }
+.m-punt { fill: var(--accent); stroke: var(--surface); stroke-width: 3; }
+@keyframes omplir { from { stroke-dashoffset: var(--l); } }
+.mesurador figcaption { position: absolute; left: 0; right: 0; bottom: 0; }
+.mesurador .hero { font-size: 44px; }
+.card .mesurador + .etiqueta-estat { display: flex; justify-content: center; margin-top: 8px; }
+.total-esports { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 10px; }
+.total-esports .hero { font-size: var(--fs-xxl); }
+.barra-esports { display: flex; gap: 3px; height: 14px; border-radius: 7px; overflow: hidden; }
+.barra-esports span { min-width: 4px; }
+.llista-esports { list-style: none; margin: 10px 0 0; padding: 0; }
+.llista-esports li { display: grid; grid-template-columns: 10px 1fr auto 44px; gap: 10px; align-items: center; padding: 9px 0;
+  border-bottom: 1px solid var(--grid); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.llista-esports li:last-child { border-bottom: 0; }
+.llista-esports i { width: 10px; height: 10px; border-radius: 3px; }
+.llista-esports .v { font-weight: 600; }
+.llista-esports .p { color: var(--ink-2); text-align: right; }
+main > .seccio { font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.02em; margin: 28px 4px 12px; }
+
+/* ---------- Calendari: setmana (tira de dies amb fletxes i barres de càrrega) ---------- */
+.set-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 4px 8px; }
+.set-cap .cal-titol { text-align: left; flex: none; }
+.set-cap .btn.text:disabled { visibility: hidden; }
+.set-tira { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
+.set-tira .btn-icona { width: 32px; height: 44px; border-radius: 10px; }
+.set-tira .btn-icona svg { width: 18px; height: 18px; }
+.set-dies { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.set-dia { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 0 6px; border-radius: 12px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); color: var(--ink); font: inherit; min-width: 0; }
+.set-dia .ds { font-size: 11px; color: var(--ink-2); }
+.set-dia .n { font: 700 var(--fs-l)/1.1 var(--font-num); font-variant-numeric: tabular-nums; }
+.set-dia .marques { min-height: 8px; gap: 2px; }
+.set-dia .mq { width: 6px; height: 6px; }
+.set-dia.hui { border-color: var(--accent); }
+.set-dia.hui .n { color: var(--accent); }
+.set-dia.sel { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.set-dia.sel .ds, .set-dia.sel .n { color: var(--on-accent); }
+.set-dia.sel .mq-fet { background: var(--on-accent); }
+.set-dia.sel .mq-plan, .set-dia.sel .mq-sugg { border-color: var(--on-accent); }
+.set-carrega h2 { font-size: var(--fs-m); }
+.set-carrega h2 { margin-bottom: 2px; }
+.set-resum { margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+.set-barres { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; height: 84px; padding: 0 36px; align-items: end; }
+.set-barra { height: 100%; display: flex; align-items: flex-end; border-radius: 4px; background: var(--surface-2); }
+.set-barra .pila { width: 100%; display: flex; flex-direction: column-reverse; gap: 1px; border-radius: 4px; overflow: hidden; min-height: 0; }
+.set-barra.sel { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cal-dia-card.sel { box-shadow: 0 0 0 2px var(--accent); }

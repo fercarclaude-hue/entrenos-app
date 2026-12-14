@@ -3,6 +3,30 @@ var VistaInici = (function () {
   // ---------- càrrega d'entrenament (CTL/ATL/TSB) ----------
   const COLOR_TSB = { pitjor: 'var(--critical)', millor: 'var(--good)', normal: 'var(--accent)' };
 
+  // Mesurador semicircular del TSB (−40 a +30). Si hi ha base personal, es pinta la franja normal
+  // (base ± canvi que compta): a l'esquerra, més carregat del normal; a la dreta, més fresc.
+  function mesurador(tsb, mT) {
+    const MIN = -40, MAX = 30, cx = 110, cy = 104, r = 86;
+    const t = (v) => Math.min(1, Math.max(0, (v - MIN) / (MAX - MIN)));
+    const p = (v) => { const a = Math.PI * (1 - t(v)); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; };
+    const arc = (a, b) => { const [x1, y1] = p(a), [x2, y2] = p(b); return `M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}`; };
+    let zones = '';
+    if (mT.disponible && mT.base !== null && mT.swc > 0) {
+      const lo = mT.base - mT.swc, hi = mT.base + mT.swc;
+      zones = `<path d="${arc(MIN, lo)}" class="m-zona m-pitjor"/><path d="${arc(lo, hi)}" class="m-zona m-normal"/><path d="${arc(hi, MAX)}" class="m-zona m-millor"/>`;
+    }
+    const [px, py] = p(tsb);
+    const llarg = Math.max(0.1, r * Math.PI * t(tsb)).toFixed(1); // longitud real de l'arc, per a l'animació
+    return `<figure class="mesurador" role="img" aria-label="${F.esc(T.inici.frescor + ': ' + F.signe(tsb, 0))}">
+      <svg viewBox="0 0 220 120" aria-hidden="true">
+        <path d="${arc(MIN, MAX)}" class="m-pista"/>${zones}
+        <path d="${arc(MIN, tsb)}" class="m-valor" style="--l:${llarg}px;stroke-dasharray:${llarg} ${Number(llarg) + 20}"/>
+        <circle cx="${px}" cy="${py}" r="7" class="m-punt"/>
+      </svg>
+      <figcaption><div class="hero">${F.signe(tsb, 0)}</div><div class="muted">${F.esc(T.inici.frescor)}</div></figcaption>
+    </figure>`;
+  }
+
   function targetaCarrega(e) {
     const u = e.serie[e.serie.length - 1];
     if (!u) return '';
@@ -17,8 +41,7 @@ var VistaInici = (function () {
     if (estimades) notes.push(F.t(TI.metodesHui, { n: estimades, total: recents.length }));
     return `<section class="card" aria-labelledby="h-carrega">
       <h2 id="h-carrega">${F.esc(TI.carrega)}</h2>
-      <div class="hero">${F.signe(u.tsb, 0)}</div>
-      <div class="muted">${F.esc(TI.frescor)}</div>
+      ${mesurador(u.tsb, mT)}
       ${rel ? `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_TSB[rel]}"></span>${F.esc(TI.tsbRelatiu[rel])}</div>` : ''}
       <div class="xifres">
         <div class="xifra"><div class="v">${F.num(u.ctl)}</div><div class="l">${F.esc(TI.forma)}</div></div>
@@ -28,6 +51,7 @@ var VistaInici = (function () {
       ${fi.fiable ? '' : `<div class="avis" role="note"><span aria-hidden="true">${UI.ICONES.avis}</span>${F.esc(F.t(TI.ctlPocFiable, { n: fi.dies }))}</div>`}
       ${UI.plegable(T.app.veureDetall,
         (rel ? `<p>${F.esc(F.t(TI.tsbBase, { b: F.signe(mT.base, 0) }))}</p>` : '') +
+        (rel ? `<p>${F.esc(TI.zonaNormal)}</p>` : '') +
         notes.map(n => `<p>${F.esc(n)}</p>`).join('') +
         `<p>${F.esc(TI.explicaCarrega)}</p>` +
         `<p><button class="btn text" type="button" data-obrir-params style="padding-left:0">${UI.ICONES.ajustos} ${F.esc(TI.botoParams)}</button></p>`)}
@@ -223,10 +247,12 @@ var VistaInici = (function () {
       s.valor = s.trimp;
       s.detall = F.t(T.inici.donutDetall, { sessions: F.plural(T.calendari.sessions, s.sessions), temps: F.durada(s.min) });
     });
-    G.donut(cont, {
-      segments, total, format: v => F.num(v), unitat: 'TRIMP', etiquetaTotal: T.inici.totalTrimp,
-      descripcio: T.inici.donut + ': ' + segments.map(s => s.nom + ' ' + Math.round(100 * s.valor / total) + ' %').join(', '),
-    });
+    const pct = (s) => Math.round(100 * s.valor / total);
+    cont.innerHTML = `<div class="total-esports"><span class="hero">${F.num(total)}</span> <span class="muted">${F.esc(T.inici.totalTrimp)}</span></div>
+      <div class="barra-esports" role="img" aria-label="${F.esc(T.inici.donut + ': ' + segments.map(s => s.nom + ' ' + pct(s) + ' %').join(', '))}">
+        ${segments.map(s => `<span style="flex:${s.valor};background:${s.color}"></span>`).join('')}</div>
+      <ul class="llista-esports">${segments.map(s => `<li title="${F.esc(s.detall)}"><i style="background:${s.color}"></i>
+        <span class="n">${F.esc(s.nom)}${s.estimat ? '*' : ''}</span><span class="v">${F.num(s.valor)}</span><span class="p">${pct(s)} %</span></li>`).join('')}</ul>`;
     const dia1 = /^(1|11)$/.test(String(Number(desde.slice(8))));
     const nota = [F.t(dia1 ? T.inici.desDeL : T.inici.desDe, { data: F.dataSenseDia(desde) })];
     if (segments.some(s => s.estimat)) nota.push(T.inici.donutEstimat);
@@ -383,7 +409,7 @@ var VistaInici = (function () {
       : sDema ? VistaCalendari.textSuggeriment(sDema, e.P).titol + (sDema.durada ? ' · ' + F.durada(sDema.durada) : '')
       : TA.demaRes;
     return `<section class="card avui" aria-labelledby="h-avui">
-      <h2 id="h-avui">${F.esc(TA.titol)}<a class="accio" href="#calendari">${F.esc(TA.veureCalendari)}</a></h2>
+      <h2 id="h-avui" class="etq-hero"><span>${F.esc(TA.huiToca)}</span><a class="accio" href="#calendari">${F.esc(TA.veureCalendari)}</a></h2>
       ${cos}
       <p class="avui-dema"><b>${F.esc(TA.dema)}:</b> ${F.esc(textDema)}</p>
     </section>`;
@@ -396,8 +422,8 @@ var VistaInici = (function () {
       aria-label="${F.esc(T.benestar.boto + (fetHui ? '' : ' · ' + T.inici.prep.hooperPendent))}">${UI.ICONES.benestar}</button>`;
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, `<div class="cap-accions">${botoBenestar}${boto}</div>`) + '<main>' +
-      targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaActivitat(e) + targetaCarrera(e) + targetaPreparacio(e) +
-      targetaDonut() + targetesGrafics() +
+      targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaCarrera(e) + targetaPreparacio(e) + targetaDonut() +
+      `<h2 class="seccio">${F.esc(T.inici.tendencies)}</h2>` + targetaActivitat(e) + targetesGrafics() +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
     pintarDonut(e);

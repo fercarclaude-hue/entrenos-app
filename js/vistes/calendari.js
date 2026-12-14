@@ -33,7 +33,7 @@ var VistaCalendari = (function () {
     const selector = `<div class="segmentat cal-mode" role="radiogroup" aria-label="${F.esc(TC.vista)}">
       ${['mes', 'setmana'].map(m => `<label><input type="radio" name="cal-mode" value="${m}"${m === mode ? ' checked' : ''}><span>${F.esc(TC[m])}</span></label>`).join('')}
     </div>`;
-    cont.innerHTML = UI.cap(TC.titol, '', boto) + '<main>' + selector + navegacio() +
+    cont.innerHTML = UI.cap(TC.titol, '', boto) + '<main>' + selector + (mode === 'mes' ? navegacio() : '') +
       (mode === 'mes' ? vistaMes() : vistaSetmana()) + '</main>';
     lligar();
   }
@@ -114,8 +114,42 @@ var VistaCalendari = (function () {
     const resum = [F.t(T.calendari.resumSetmana, { sessions: F.plural(T.calendari.sessions, fets.length), trimp: F.num(trimp) }),
       km > 0 ? F.t(T.calendari.kmCorrent, { km: F.num(km, 1) }) : '', plans.length ? F.plural(TC.resumPlanificats, plans.length) : '']
       .filter(Boolean).join(' · ');
-    return `<p class="cal-resum">${F.esc(resum)}</p>` + llegenda() +
-      dies.map(d => `<section class="card cal-dia-card${d === estat.hui ? ' hui' : ''}">${detallDia(d, false)}</section>`).join('') +
+    const fletxa = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const titol = F.dataCurta(dl).replace(/^\S+ /, '') + ' – ' + F.dataCurta(Model.sumarDies(dl, 6)).replace(/^\S+ /, '');
+    const tira = dies.map((d, i) => {
+      const p = del(d);
+      const punts = p.carreres.map(() => '<i class="mq mq-carrera"></i>').concat(
+        p.fets.map(f => `<i class="mq mq-fet" style="--c:${Esports.info(f.tipus).color}"></i>`),
+        p.plans.map(f => `<i class="mq mq-plan" style="--c:${Esports.info(f.esport).color}"></i>`),
+        p.suggs.map(() => '<i class="mq mq-sugg"></i>'));
+      const cls = ['set-dia', d === estat.hui ? 'hui' : '', d === focus ? 'sel' : ''].filter(Boolean).join(' ');
+      return `<button type="button" class="${cls}" data-sdia="${d}" aria-pressed="${d === focus}" aria-label="${F.esc(F.dataLlarga(d))}">
+        <span class="ds">${TC.diesSetmana[i]}</span><span class="n">${Number(d.slice(8))}</span>
+        <span class="marques">${punts.slice(0, 3).join('')}</span></button>`;
+    }).join('');
+    // Barres: càrrega feta de cada dia per esport; escala comuna (el dia més alt dels últims 84 dies)
+    const desde = Model.sumarDies(estat.hui, -83);
+    const perDiaTrimp = {};
+    estat.dades.entrenos.forEach(x => { if (x.dia >= desde && x.dia <= estat.hui) perDiaTrimp[x.dia] = (perDiaTrimp[x.dia] || 0) + (x.trimp || 0); });
+    const maxim = Math.max(1, trimp ? Math.max(...dies.map(d => del(d).fets.reduce((s, x) => s + (x.trimp || 0), 0))) : 0, ...Object.values(perDiaTrimp));
+    const barres = dies.map(d => {
+      const f = del(d).fets.filter(x => x.trimp > 0);
+      const tot = f.reduce((s, x) => s + x.trimp, 0);
+      return `<div class="set-barra${d === focus ? ' sel' : ''}" title="${F.esc(F.dataLlarga(d) + (tot ? ': ' + F.num(tot) + ' TRIMP' : ''))}">
+        <div class="pila" style="height:${Math.round(100 * tot / maxim)}%">${f.map(x => `<span style="flex:${x.trimp};background:${Esports.info(x.tipus).color}"></span>`).join('')}</div></div>`;
+    }).join('');
+    return `<div class="set-cap"><h2 class="cal-titol" aria-live="polite">${F.esc(titol)}</h2>
+        <button class="btn text" type="button" data-hui${Model.dilluns(estat.hui) === dl && focus === estat.hui ? ' disabled' : ''}>${F.esc(TC.anarAHui)}</button></div>
+      <div class="set-tira">
+        <button class="btn-icona" type="button" data-nav="-1" aria-label="${F.esc(TC.anterior)}">${fletxa('M15 5l-7 7 7 7')}</button>
+        <div class="set-dies">${tira}</div>
+        <button class="btn-icona" type="button" data-nav="1" aria-label="${F.esc(TC.seguent)}">${fletxa('M9 5l7 7-7 7')}</button>
+      </div>
+      <section class="card set-carrega" aria-label="${F.esc(TC.carregaDiaria)}">
+        <h2>${F.esc(TC.carregaDiaria)}</h2><p class="muted set-resum">${F.esc(resum)}</p>
+        <div class="set-barres">${barres}</div>
+      </section>` + llegenda() +
+      dies.map(d => `<section class="card cal-dia-card${d === estat.hui ? ' hui' : ''}${d === focus ? ' sel' : ''}" id="dia-${d}">${detallDia(d, false)}</section>`).join('') +
       explicacio();
   }
   function explicacio() { return '<div class="cal-explica">' + UI.comEsCalcula(TC.explicaSuggeriments) + '</div>'; }
@@ -241,6 +275,12 @@ var VistaCalendari = (function () {
       render(cont, estat);
       const d = cont.querySelector('.cal-detall');
       if (d && d.getBoundingClientRect().top > window.innerHeight - 160) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    cont.querySelectorAll('[data-sdia]').forEach(b => b.addEventListener('click', () => {
+      focus = b.dataset.sdia;
+      render(cont, estat);
+      const d = document.getElementById('dia-' + focus);
+      if (d) d.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }));
     cont.querySelector('#btn-planificar').addEventListener('click', () => obrir(null, focus));
     cont.querySelectorAll('[data-planificar]').forEach(b => b.addEventListener('click', () => obrir(null, b.dataset.planificar)));

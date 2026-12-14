@@ -63,6 +63,7 @@ var T = {
     hui: 'Hui',
     avui: {
       titol: 'Entrenament de hui',
+      huiToca: 'Hui toca',
       carrera: 'Hui és {nom}!',
       ritmeObjectiu: 'Ritme objectiu: {r}. Els primers quilòmetres, controlats: mai més ràpid que això.',
       senseRitme: 'Ix controlat els primers quilòmetres i ves de menys a més.',
@@ -200,6 +201,8 @@ var T = {
       "amb el teu TRIMP per minut d'eixe esport: compara-les amb prudència. Toca un sector o una fila per a veure'n el detall.",
 
     graficCarrega: 'Forma i fatiga · 90 dies',
+    tendencies: 'Tendències',
+    zonaNormal: "La franja clara és el teu TSB normal; a l'esquerra, més carregat; a la dreta, més fresc.",
     fatigaActual: 'Fatiga actual (hui)',
     fatigaActualDet: 'Forma {ctl} · hui {fet}',
     fatigaHuiFet: 'has entrenat {n} TRIMP',
@@ -261,6 +264,7 @@ var T = {
     anterior: 'Anterior',
     seguent: 'Següent',
     anarAHui: 'Hui',
+    carregaDiaria: 'Càrrega de cada dia',
     diesSetmana: ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg'],
     planificar: 'Planifica un entrenament',
     planificarDia: 'Planifica',
