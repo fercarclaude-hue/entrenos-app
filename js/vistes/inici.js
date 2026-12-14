@@ -19,17 +19,18 @@ var VistaInici = (function () {
       <h2 id="h-carrega">${F.esc(TI.carrega)}</h2>
       <div class="hero">${F.signe(u.tsb, 0)}</div>
       <div class="muted">${F.esc(TI.frescor)}</div>
-      ${rel ? `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_TSB[rel]}"></span>${F.esc(TI.tsbRelatiu[rel])}</div>
-        <div class="muted">${F.esc(F.t(TI.tsbBase, { b: F.signe(mT.base, 0) }))}</div>` : ''}
+      ${rel ? `<div class="etiqueta-estat"><span class="punt" style="background:${COLOR_TSB[rel]}"></span>${F.esc(TI.tsbRelatiu[rel])}</div>` : ''}
       <div class="xifres">
         <div class="xifra"><div class="v">${F.num(u.ctl)}</div><div class="l">${F.esc(TI.forma)}</div></div>
         <div class="xifra"><div class="v">${F.num(u.atl)}</div><div class="l">${F.esc(TI.atl)}</div></div>
         <div class="xifra"><div class="v">${F.num(u.trimp)}</div><div class="l">${F.esc(TI.carregaHui)}</div></div>
       </div>
       ${fi.fiable ? '' : `<div class="avis" role="note"><span aria-hidden="true">${UI.ICONES.avis}</span>${F.esc(F.t(TI.ctlPocFiable, { n: fi.dies }))}</div>`}
-      ${notes.map(n => `<p class="nota">${F.esc(n)}</p>`).join('')}
-      <p style="margin:8px 0 0"><button class="btn text" type="button" data-obrir-params style="padding-left:0">${UI.ICONES.ajustos} ${F.esc(TI.botoParams)}</button></p>
-      ${UI.comEsCalcula(TI.explicaCarrega)}
+      ${UI.plegable(T.app.veureDetall,
+        (rel ? `<p>${F.esc(F.t(TI.tsbBase, { b: F.signe(mT.base, 0) }))}</p>` : '') +
+        notes.map(n => `<p>${F.esc(n)}</p>`).join('') +
+        `<p>${F.esc(TI.explicaCarrega)}</p>` +
+        `<p><button class="btn text" type="button" data-obrir-params style="padding-left:0">${UI.ICONES.ajustos} ${F.esc(TI.botoParams)}</button></p>`)}
     </section>`;
   }
 
@@ -89,6 +90,21 @@ var VistaInici = (function () {
     return '<div class="marcadors">' + files.join('') + '</div>';
   }
 
+  // Resum d'un colp d'ull: un xip per marcador (punt de color + valor)
+  const COLOR_MARCADOR = { pitjor: 'var(--critical)', millor: 'var(--good)', normal: 'var(--good)', compta: 'var(--warning)', sense: 'var(--ink-3)' };
+  function resumMarcadors(p) {
+    const TP = T.inici.prep, M = p.marcadors, H = p.hooper;
+    const xip = (nom, valor, estat) => `<div class="mr"><span class="punt" style="background:${COLOR_MARCADOR[estat]}"></span>
+      <span class="n">${F.esc(nom)}</span><b>${F.esc(valor)}</b></div>`;
+    return '<div class="marcadors-resum">' +
+      xip(TP.curts.fcRepos, M.fcRepos.disponible ? F.t(T.entreno.lpm, { n: F.num(M.fcRepos.valor) }) : '—', estatDe(M.fcRepos)) +
+      xip(TP.curts.son, M.son.disponible ? F.hores(M.son.valor) : '—', estatDe(M.son)) +
+      xip(TP.curts.tsb, M.tsb.disponible ? F.signe(M.tsb.valor, 0) : '—', estatDe(M.tsb)) +
+      xip(TP.curts.vfc, M.vfc.disponible ? F.num(M.vfc.valor) + ' ms' : '—', p.vfcSola ? 'compta' : estatDe(M.vfc)) +
+      xip(TP.curts.hooper, H ? H.valor + '/28' : TP.pendent, H ? (p.questionariSol ? 'compta' : H.pitjor ? 'pitjor' : 'normal') : 'sense') +
+      '</div>';
+  }
+
   function etiquetaEstat(estat, gran) {
     return `<div class="etiqueta-estat${gran ? ' gran' : ''}"><span class="punt" style="background:${COLOR_PREP[estat]}"></span>${F.esc(T.inici.prep.estats[estat])}</div>`;
   }
@@ -104,8 +120,8 @@ var VistaInici = (function () {
       <h2 id="h-prep">${F.esc(TP.titol)}${ultimDia ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultimDia, e.hui) }))}</span>` : ''}</h2>
       <div class="hero-fatiga">${etiquetaEstat(p.estat, true)}<div class="muted">${F.esc(TP.resum[p.estat])}</div></div>
       ${avisos.map(a => `<div class="avis" role="note"><span aria-hidden="true">${UI.ICONES.avis}</span>${F.esc(a)}</div>`).join('')}
-      ${marcadorsHtml(e, p, true)}
-      ${UI.comEsCalcula(TP.explica)}
+      ${resumMarcadors(p)}
+      ${UI.plegable(T.app.veureDetall, marcadorsHtml(e, p, true) + `<p>${F.esc(TP.explica)}</p>`)}
     </section>`;
   }
 

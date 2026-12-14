@@ -55,6 +55,10 @@ var UI = (function () {
   function comEsCalcula(text) {
     return `<details class="com"><summary>${F.esc(T.app.comEsCalcula)}</summary><p>${F.esc(text)}</p></details>`;
   }
+  // Plegable amb HTML ja preparat (detall que no cal veure sempre)
+  function plegable(titol, html) {
+    return `<details class="com detall"><summary>${F.esc(titol)}</summary>${html}</details>`;
+  }
 
   // Formulari a pantalla completa en un <dialog>. Va fora de #vista perquè no es perda el que s'ha
   // escrit si la vista es torna a pintar (p. ej. quan arriben dades noves).
@@ -115,5 +119,5 @@ var UI = (function () {
     return F.t(T.app.errorDesar, { msg: err && err.message || '?' });
   }
 
-  return { ICONES, cap, esquelet, buit, filaEntreno, comEsCalcula, formulari, errorDesar };
+  return { ICONES, cap, esquelet, buit, filaEntreno, comEsCalcula, plegable, formulari, errorDesar };
 })();

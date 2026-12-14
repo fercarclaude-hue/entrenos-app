@@ -105,7 +105,9 @@ var VistaXat = (function () {
 
   function textError(err) {
     if (err.tipus === 'xarxa') return TX.errors.xarxa;
-    return TX.errors[err.message] || F.t(TX.errors.generic, { msg: err.message || '?' });
+    const base = TX.errors[err.message] || F.t(TX.errors.generic, { msg: err.message || '?' });
+    // Amb la clau, el motiu de Google ajuda a saber què cal canviar (mai inclou la clau).
+    return err.message === 'xat_clau_invalida' && err.detall ? base + ' (' + err.detall + ')' : base;
   }
 
   // Text de Gemini -> HTML segur: s'escapa tot i només s'interpreten **negreta** i llistes amb «- ».

@@ -13,11 +13,11 @@
   --good: #16a34a; --good-ink: #15803d; --warning: #eab308; --warning-ink: #a16207;
   --serious: #f97316; --critical: #dc2626; --critical-ink: #b91c1c;
   --div-pos: #2563eb; --div-neg: #dc2626;
-  /* esports (cap no es confon amb el taronja de l'accent; ordre fix) */
-  --e-running: #2563eb; --e-basketball: #7c3aed; --e-swimming: #0d9488; --e-soccer: #65a30d;
-  --e-cycling: #db2777; --e-walking: #16a34a; --e-strength: #4f46e5; --e-altres: #8e8f97;
+  /* esports (triats per Carles: córrer groc, bàsquet taronja, natació blau, futbol verd; ordre fix) */
+  --e-running: #d4a000; --e-basketball: #f97316; --e-swimming: #2563eb; --e-soccer: #16a34a;
+  --e-cycling: #db2777; --e-walking: #0d9488; --e-strength: #7c3aed; --e-altres: #8e8f97;
   /* gràfiques: forma i fatiga */
-  --c-forma: var(--e-running); --c-fatiga: var(--accent);
+  --c-forma: #0ea5e9; --c-fatiga: var(--accent);
   --r-card: 20px; --r-ctl: 12px; --r-pill: 999px;
   --fs-xs: 12px; --fs-s: 13px; --fs-m: 15px; --fs-l: 17px; --fs-xl: 22px; --fs-xxl: 34px; --fs-hero: 48px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
@@ -36,8 +36,9 @@
     --good: #30d158; --good-ink: #4ade80; --warning: #ffd60a; --warning-ink: #ffd60a;
     --serious: #ff9f0a; --critical: #ff453a; --critical-ink: #ff6b62;
     --div-pos: #4c9fff; --div-neg: #ff5c55;
-    --e-running: #4c9fff; --e-basketball: #b07cff; --e-swimming: #2fd0b5; --e-soccer: #c6e04a;
-    --e-cycling: #ff6fae; --e-walking: #34c759; --e-strength: #8e9bff; --e-altres: #8e8e93;
+    --e-running: #ffd60a; --e-basketball: #ff9f0a; --e-swimming: #4c9fff; --e-soccer: #30d158;
+    --e-cycling: #ff6fae; --e-walking: #2fd0b5; --e-strength: #b07cff; --e-altres: #8e8e93;
+    --c-forma: #5ac8fa;
     --ombra: none;
   }
 }
@@ -489,3 +490,15 @@ body:has(.composer) .bandes { bottom: calc(var(--tab-h) + var(--safe-b) + 72px);
 .marcador .val .btn { margin: -4px 0; }
 .marcadors .marcador .det { display: block; }
 .marcadors .marcador .det + .det { margin-top: 2px; }
+
+/* ---------- Resum compacte (Inici) ---------- */
+.marcadors-resum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+.marcadors-resum .mr { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); font-size: var(--fs-s); }
+.marcadors-resum .mr .n { flex: 1; min-width: 0; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marcadors-resum .mr b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.marcadors-resum .mr:last-child:nth-child(odd) { grid-column: 1 / -1; }
+details.com.detall { margin-top: 14px; }
+details.com.detall summary::before { content: "›"; border: 0; width: 12px; font-size: 18px; line-height: 14px; transition: transform .15s ease; }
+details.com.detall[open] summary::before { transform: rotate(90deg); }
+details.com.detall .marcadors { margin-top: 4px; }
+details.com.detall + details.com { margin-top: 4px; }
