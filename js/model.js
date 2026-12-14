@@ -593,6 +593,48 @@ var Model = (function () {
     return fets.length ? fets.reduce((a, b) => (b.dist > a.dist ? b : a)) : null;
   }
 
+  // ---------- predicció de temps de carrera (Riegel 1981: T2 = T1 · (D2/D1)^1,06; MODELOS.md §11) ----------
+  // Base: el millor resultat de carrera de l'últim any (el que prediu el 10 km més ràpid). Si no n'hi ha cap,
+  // la «marca» escrita en alguna carrera. Marge orientatiu: ±3 %, i ±5 % si la distància és més de 2,5 vegades
+  // diferent de la base (Riegel perd precisió lluny de la distància de partida; en marató sol ser optimista).
+  const DIST_PREDICCIO = [5, 10, 21.0975, 42.195];
+  function prediccions(carreres, entrenos, hui) {
+    const desde = sumarDies(hui, -365);
+    let cands = [];
+    (carreres || []).forEach(c => {
+      if (!(c.dist >= 3) || c.dia > hui || c.dia < desde) return;
+      const fet = resultatCarrera(c, entrenos || []);
+      if (fet && fet.durada > 0) cands.push({ seg: fet.durada * 60, dist: fet.dist, nom: c.nom, dia: c.dia, font: 'resultat' });
+    });
+    if (!cands.length) {
+      (carreres || []).forEach(c => {
+        const m = c.dist >= 3 ? tempsObjectiu(c.marca, c.dist) : null;
+        if (m) cands.push({ seg: m, dist: c.dist, nom: c.nom, dia: c.dia, font: 'marca' });
+      });
+    }
+    if (!cands.length) return null;
+    const a10 = (x) => x.seg * Math.pow(10 / x.dist, 1.06);
+    cands = cands.sort((a, b) => a10(a) - a10(b));
+    const base = cands[0];
+    return { base, llista: DIST_PREDICCIO.map(dist => prediccio(base, dist)) };
+  }
+  function prediccio(base, dist) {
+    const seg = base.seg * Math.pow(dist / base.dist, 1.06);
+    const lluny = dist / base.dist > 2.5 || base.dist / dist > 2.5;
+    const marge = lluny ? 0.05 : 0.03;
+    return { dist, seg, min: seg * (1 - marge), max: seg * (1 + marge), ritme: seg / 60 / dist, lluny };
+  }
+
+  // ---------- resum de la setmana passada (dilluns a diumenge) contra l'anterior ----------
+  // Només descriu: «més forta» si el TRIMP puja més d'un 30 %, «més suau» si baixa més d'un 30 % (llindars informatius).
+  const CANVI_SETMANA = 0.30;
+  function resumSetmana(entrenos, hui) {
+    const [anterior, setmana] = setmanes(entrenos, sumarDies(dilluns(hui), -1), 2);
+    const canvi = anterior.trimp > 0 ? (setmana.trimp - anterior.trimp) / anterior.trimp : null;
+    const to = canvi === null ? 'sense' : canvi > CANVI_SETMANA ? 'mesForta' : canvi < -CANVI_SETMANA ? 'mesSuau' : 'semblant';
+    return { setmana, anterior, canvi, to };
+  }
+
   // ---------- calendari: hàbits, posada a punt i suggeriments (MODELOS.md §5 i §6) ----------
   const diaSetmana = (dia) => (d(dia).getUTCDay() + 6) % 7; // 0 = dilluns … 6 = diumenge
   const arrodonir5 = (x) => Math.round(x / 5) * 5;
@@ -955,6 +997,7 @@ var Model = (function () {
   return { sumarDies, diesEntre, dilluns, diaLocal, mitjana, desviacio, preparar, serieCarrega, estatTsb, activitat, iniciPeriode, repartiment,
            setmanes, proximaCarrera, tempsObjectiu, ritmeNecessari, resultatCarrera, perfilHabits, suggeriments, planificatFet,
            parametres, zonesFc, intensitatFc, intensitatRpe, trimpBanister, rtss, ritmeLlindarRiegel, calibrar, carregues,
-           preparacio, diesTaper, plaTaper, projectarTsb, fiabilitatCtl, mediana, consell, CONSELL, ajustarCorbaRpe };
+           preparacio, diesTaper, plaTaper, projectarTsb, fiabilitatCtl, mediana, consell, CONSELL, ajustarCorbaRpe,
+           prediccions, prediccio, resumSetmana };
 })();
 if (typeof module !== 'undefined') module.exports = Model;

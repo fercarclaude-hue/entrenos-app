@@ -35,6 +35,9 @@ var VistaCalendari = (function () {
     </div>`;
     cont.innerHTML = UI.cap(TC.titol, '', boto) + '<main>' + selector + (mode === 'mes' ? navegacio() : '') +
       (mode === 'mes' ? vistaMes() : vistaSetmana()) + '</main>';
+    // La tira de la setmana es queda fixa just davall de la capçalera
+    const cap = cont.querySelector('.cap');
+    if (cap) document.documentElement.style.setProperty('--cap-h', cap.offsetHeight + 'px');
     lligar();
   }
 
@@ -135,16 +138,16 @@ var VistaCalendari = (function () {
     const barres = dies.map(d => {
       const f = del(d).fets.filter(x => x.trimp > 0);
       const tot = f.reduce((s, x) => s + x.trimp, 0);
-      return `<div class="set-barra${d === focus ? ' sel' : ''}" title="${F.esc(F.dataLlarga(d) + (tot ? ': ' + F.num(tot) + ' TRIMP' : ''))}">
-        <div class="pila" style="height:${Math.round(100 * tot / maxim)}%">${f.map(x => `<span style="flex:${x.trimp};background:${Esports.info(x.tipus).color}"></span>`).join('')}</div></div>`;
+      return `<button type="button" class="set-barra${d === focus ? ' sel' : ''}" data-sdia="${d}" aria-label="${F.esc(F.dataLlarga(d) + (tot ? ': ' + F.num(tot) + ' TRIMP' : ''))}">
+        <div class="pila" style="height:${Math.round(100 * tot / maxim)}%">${f.map(x => `<span style="flex:${x.trimp};background:${Esports.info(x.tipus).color}"></span>`).join('')}</div></button>`;
     }).join('');
-    return `<div class="set-cap"><h2 class="cal-titol" aria-live="polite">${F.esc(titol)}</h2>
+    return `<div class="set-fix"><div class="set-cap"><h2 class="cal-titol" aria-live="polite">${F.esc(titol)}</h2>
         <button class="btn text" type="button" data-hui${Model.dilluns(estat.hui) === dl && focus === estat.hui ? ' disabled' : ''}>${F.esc(TC.anarAHui)}</button></div>
       <div class="set-tira">
         <button class="btn-icona" type="button" data-nav="-1" aria-label="${F.esc(TC.anterior)}">${fletxa('M15 5l-7 7 7 7')}</button>
         <div class="set-dies">${tira}</div>
         <button class="btn-icona" type="button" data-nav="1" aria-label="${F.esc(TC.seguent)}">${fletxa('M9 5l7 7-7 7')}</button>
-      </div>
+      </div></div>
       <section class="card set-carrega" aria-label="${F.esc(TC.carregaDiaria)}">
         <h2>${F.esc(TC.carregaDiaria)}</h2><p class="muted set-resum">${F.esc(resum)}</p>
         <div class="set-barres">${barres}</div>
@@ -280,7 +283,11 @@ var VistaCalendari = (function () {
       focus = b.dataset.sdia;
       render(cont, estat);
       const d = document.getElementById('dia-' + focus);
-      if (d) d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (d) {
+        const fix = cont.querySelector('.set-fix');
+        const dalt = fix ? fix.getBoundingClientRect().bottom + 8 : 0;
+        window.scrollTo({ top: window.scrollY + d.getBoundingClientRect().top - dalt, behavior: 'smooth' });
+      }
     }));
     cont.querySelector('#btn-planificar').addEventListener('click', () => obrir(null, focus));
     cont.querySelectorAll('[data-planificar]').forEach(b => b.addEventListener('click', () => obrir(null, b.dataset.planificar)));

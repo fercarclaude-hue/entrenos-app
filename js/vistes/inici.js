@@ -259,6 +259,25 @@ var VistaInici = (function () {
     cont.insertAdjacentHTML('beforeend', `<p class="nota">${F.esc(nota.join(' · '))}</p>`);
   }
 
+  function targetaResumSetmana(e) {
+    const r = Model.resumSetmana(e.dades.entrenos, e.hui), s = r.setmana, TR = T.inici.resumSetmana;
+    if (!s.sessions && !r.anterior.sessions) return '';
+    const grups = {};
+    Object.keys(s.perEsport).forEach(t => { const g = Esports.grup(t); grups[g] = (grups[g] || 0) + s.perEsport[t]; });
+    const segs = Esports.GRUPS.filter(g => grups[g] > 0);
+    const pct = r.canvi === null ? '' : (r.canvi >= 0 ? '+' : '−') + F.num(Math.abs(r.canvi) * 100) + ' %';
+    const rang = F.dataCurta(s.inici).replace(/^\S+ /, '') + ' – ' + F.dataCurta(s.fi).replace(/^\S+ /, '');
+    return `<section class="card" aria-labelledby="h-resum"><h2 id="h-resum">${F.esc(TR.titol)}<span class="accio">${F.esc(rang)}</span></h2>
+      <div class="xifres" style="margin-top:0">
+        <div class="xifra"><div class="v">${s.sessions}</div><div class="l">${F.esc(TR.sessions)}</div></div>
+        <div class="xifra"><div class="v">${F.num(s.kmCorrer, 1)}</div><div class="l">${F.esc(TR.km)}</div></div>
+        <div class="xifra"><div class="v">${F.num(s.trimp)}</div><div class="l">${F.esc(TR.trimp)}</div></div>
+      </div>
+      ${segs.length ? `<div class="barra-esports" style="margin-top:12px">${segs.map(g => `<span style="flex:${grups[g]};background:${Esports.infoGrup(g).color}" title="${F.esc(Esports.infoGrup(g).nom)}"></span>`).join('')}</div>` : ''}
+      <p class="resum-frase">${F.esc(F.t(TR.frases[r.to], { p: pct }))}</p>
+      ${UI.comEsCalcula(TR.explica)}</section>`;
+  }
+
   function targetaFormaFatiga() {
     return `<section class="card" aria-labelledby="h-g1"><h2 id="h-g1">${F.esc(T.inici.graficFormaFrescor)}</h2>
         <div id="fatiga-actual"></div><div id="ll-carrega"></div><div id="g-carrega"></div>
@@ -426,7 +445,7 @@ var VistaInici = (function () {
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, `<div class="cap-accions">${botoBenestar}${boto}</div>`) + '<main>' +
       targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaFormaFatiga() + targetaCarrera(e) + targetaPreparacio(e) + targetaDonut() +
-      `<h2 class="seccio">${F.esc(T.inici.tendencies)}</h2>` + targetaActivitat(e) + targetesGrafics() +
+      `<h2 class="seccio">${F.esc(T.inici.tendencies)}</h2>` + targetaResumSetmana(e) + targetaActivitat(e) + targetesGrafics() +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
     pintarDonut(e);

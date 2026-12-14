@@ -74,6 +74,12 @@ var F = (function () {
     return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min';
   }
   // 5.2 (min/km) -> "5:12 /km"
+  // Segons → «1:44:30» o «25:30»
+  function rellotge(seg) {
+    const s = Math.round(seg), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    const dd = (x) => String(x).padStart(2, '0');
+    return h ? h + ':' + dd(m) + ':' + dd(r) : m + ':' + dd(r);
+  }
   function ritme(minKm) {
     if (!(minKm > 0)) return T.app.sense;
     const s = Math.round(minKm * 60);
@@ -103,7 +109,7 @@ var F = (function () {
     return String(s === null || s === undefined ? '' : s)
       .replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-  return { num, fix, signe, t, plural, dataLlarga, dataSenseDia, dataCurta, dataMinima, diaRelatiu, quan,
+  return { rellotge, num, fix, signe, t, plural, dataLlarga, dataSenseDia, dataCurta, dataMinima, diaRelatiu, quan,
            durada, ritme, temps, hores, esc, aLes, rangSetmana };
 })();
 if (typeof module !== 'undefined') module.exports = F;
