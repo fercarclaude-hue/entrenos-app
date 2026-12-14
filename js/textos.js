@@ -201,6 +201,7 @@ var T = {
       "amb el teu TRIMP per minut d'eixe esport: compara-les amb prudència. Toca un sector o una fila per a veure'n el detall.",
 
     graficCarrega: 'Forma i fatiga · 90 dies',
+    graficFormaFrescor: 'Forma, fatiga i frescor · 90 dies',
     tendencies: 'Tendències',
     zonaNormal: "La franja clara és el teu TSB normal; a l'esquerra, més carregat; a la dreta, més fresc.",
     fatigaActual: 'Fatiga actual (hui)',

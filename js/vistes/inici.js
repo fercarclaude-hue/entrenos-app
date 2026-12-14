@@ -259,12 +259,13 @@ var VistaInici = (function () {
     cont.insertAdjacentHTML('beforeend', `<p class="nota">${F.esc(nota.join(' · '))}</p>`);
   }
 
+  function targetaFormaFatiga() {
+    return `<section class="card" aria-labelledby="h-g1"><h2 id="h-g1">${F.esc(T.inici.graficFormaFrescor)}</h2>
+        <div id="fatiga-actual"></div><div id="ll-carrega"></div><div id="g-carrega"></div>
+        <h3 class="sub-h">${F.esc(T.inici.frescor)}</h3><div id="g-tsb"></div></section>`;
+  }
   function targetesGrafics() {
-    return `<section class="card" aria-labelledby="h-g1"><h2 id="h-g1">${F.esc(T.inici.graficCarrega)}</h2>
-        <div id="fatiga-actual"></div><div id="ll-carrega"></div><div id="g-carrega"></div></section>
-      <section class="card" aria-labelledby="h-consell" id="targeta-consell" hidden></section>
-      <section class="card" aria-labelledby="h-g2"><h2 id="h-g2">${F.esc(T.inici.graficTsb)}</h2><div id="g-tsb"></div></section>
-      <section class="card" aria-labelledby="h-g3"><h2 id="h-g3">${F.esc(T.inici.graficSetmanal)}</h2>
+    return `<section class="card" aria-labelledby="h-g3"><h2 id="h-g3">${F.esc(T.inici.graficSetmanal)}</h2>
         <div id="ll-setmanal"></div><div id="g-setmanal"></div><div id="t-setmanal"></div></section>`;
   }
 
@@ -281,7 +282,8 @@ var VistaInici = (function () {
   // Consell per a hui segons la frescor i les carreres (llindars a Model.CONSELL)
   function pintarConsell(e) {
     const c = Model.consell({ serie: e.serie, carreres: e.dades.carreres, entrenos: e.dades.entrenos, hui: e.hui });
-    const cont = document.getElementById('targeta-consell');
+    const cont = document.getElementById('consell-hui');
+    if (!cont) return;
     if (!c) { cont.hidden = true; return; }
     const TC = T.inici.consell;
     const z2 = e.P.zones[1] ? e.P.zones[1].max : '';
@@ -296,7 +298,7 @@ var VistaInici = (function () {
       perque.push(F.t(TC.perqueDura, { data: F.dataSenseDia(c.dura), fc: x ? F.num(x.fcMitja) : '' }));
     }
     cont.hidden = false;
-    cont.innerHTML = `<h2 id="h-consell">${F.esc(TC.titol)}</h2>
+    cont.innerHTML = `<div class="etq-consell">${F.esc(TC.titol)}</div>
       <p class="consell-text">${F.esc(F.t(TC.textos[c.clau], { z2 }))}</p>
       <p class="muted">${F.esc(perque.join(' · '))}</p>
       ${UI.comEsCalcula(TC.explica)}`;
@@ -322,7 +324,7 @@ var VistaInici = (function () {
     });
     G.linies(document.getElementById('g-tsb'), {
       etiquetes, series: [{ nom: 'TSB', color: 'var(--ink-2)', valors: serie.map(x => x.tsb) }],
-      format: v => F.signe(v, 0), formatEix: v => F.num(v), formatX: F.dataMinima, alt: 160, ambZero: true,
+      format: v => F.signe(v, 0), formatEix: v => F.num(v), formatX: F.dataMinima, alt: 130, ambZero: true,
       areaDivergent: true, etiquetaDirecta: false, descripcio: T.inici.graficTsb,
       tooltip: i => `<b>${F.esc(F.dataCurta(etiquetes[i]))}</b><div>${F.esc(T.inici.frescor)}: <b>${F.signe(serie[i].tsb, 0)}</b></div>`,
     });
@@ -411,6 +413,7 @@ var VistaInici = (function () {
     return `<section class="card avui" aria-labelledby="h-avui">
       <h2 id="h-avui" class="etq-hero"><span>${F.esc(TA.huiToca)}</span><a class="accio" href="#calendari">${F.esc(TA.veureCalendari)}</a></h2>
       ${cos}
+      <div class="consell-hui" id="consell-hui" hidden></div>
       <p class="avui-dema"><b>${F.esc(TA.dema)}:</b> ${F.esc(textDema)}</p>
     </section>`;
   }
@@ -422,7 +425,7 @@ var VistaInici = (function () {
       aria-label="${F.esc(T.benestar.boto + (fetHui ? '' : ' · ' + T.inici.prep.hooperPendent))}">${UI.ICONES.benestar}</button>`;
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, `<div class="cap-accions">${botoBenestar}${boto}</div>`) + '<main>' +
-      targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaCarrera(e) + targetaPreparacio(e) + targetaDonut() +
+      targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaFormaFatiga() + targetaCarrera(e) + targetaPreparacio(e) + targetaDonut() +
       `<h2 class="seccio">${F.esc(T.inici.tendencies)}</h2>` + targetaActivitat(e) + targetesGrafics() +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
