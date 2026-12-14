@@ -11,6 +11,9 @@ var UI = (function () {
     afegir: s('<path d="M12 5v14M5 12h14"/>'),
     envia: s('<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>'),
     nova: s('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
+    avis: s('<path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.2M12 16.8v.2"/>'),
+    ajustos: s('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+    descans: s('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/>'),
     benestar: s('<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.8h6V4"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/>'),
   };
 

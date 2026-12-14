@@ -136,7 +136,7 @@ var VistaCalendari = (function () {
     const r = Model.ritmeNecessari(c);
     const det = [c.dist ? F.num(c.dist, 1) + ' km' : '', c.lloc, r ? F.t(T.carreres.ritmeNecessariVal, { r: F.ritme(r) }) : ''].filter(Boolean).join(' · ');
     return `<a class="entreno item-carrera" href="#carreres" aria-label="${F.esc(TC.veureCarrera + ': ' + c.nom)}">
-      <div class="ico" aria-hidden="true">🏁</div>
+      <div class="ico" aria-hidden="true">${UI.ICONES.carreres}</div>
       <div><span class="t">${F.esc(c.nom)}</span></div>
       <div class="m">${F.esc(det || TC.llegenda.carrera)}</div></a>`;
   }
@@ -212,7 +212,7 @@ var VistaCalendari = (function () {
     const det = [s.durada ? F.durada(s.durada) : '', s.intensitat ? TC.intensitats[s.intensitat] : ''].filter(Boolean).join(' · ');
     const i = suggs.llista.indexOf(s);
     return `<div class="entreno item-sugg">
-      <div class="ico" aria-hidden="true">${s.esport ? '🏃' : '😴'}</div>
+      <div class="ico" aria-hidden="true">${s.esport ? Esports.info('Running').icona : UI.ICONES.descans}</div>
       <div><span class="t">${F.esc(t.titol)}</span><span class="d etq">${F.esc([TC.suggeriment, det].filter(Boolean).join(' · '))}</span></div>
       ${s.acceptable ? `<button class="btn secundari petit" type="button" data-acceptar="${i}">${F.esc(TC.accepta)}</button>` : '<div></div>'}
       <div class="m">${F.esc(t.detall)}
@@ -279,7 +279,7 @@ var VistaCalendari = (function () {
       <input type="date" id="p-data" name="data" required value="${v(p ? p.dia : dia)}">
       <label for="p-esport">${F.esc(C.esport)}</label>
       <select id="p-esport" name="esport">
-        ${TC.esportsForm.map(k => `<option value="${k}"${k === esport ? ' selected' : ''}>${F.esc(Esports.info(k).icona + ' ' + (T.esports[k] || k))}</option>`).join('')}
+        ${TC.esportsForm.map(k => `<option value="${k}"${k === esport ? ' selected' : ''}>${F.esc(T.esports[k] || k)}</option>`).join('')}
       </select>
       <label for="p-tipus">${F.esc(C.tipus)}</label>
       <input type="text" id="p-tipus" name="tipus" list="p-tipus-llista" maxlength="60" autocomplete="off" placeholder="${F.esc(P.tipus)}" value="${v(p && p.tipus)}">

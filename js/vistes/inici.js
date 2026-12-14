@@ -1,4 +1,4 @@
-// Pestanya Inici: entrenament de hui, estat de preparació, càrrega, pròxima carrera, gràfiques i darrers entrenaments.
+// Pestanya Inici: entrenament de hui, càrrega, pròxima carrera, estat de preparació i gràfiques (els entrenaments, al calendari).
 var VistaInici = (function () {
   // ---------- càrrega d'entrenament (CTL/ATL/TSB) ----------
   const COLOR_TSB = { pitjor: 'var(--critical)', millor: 'var(--good)', normal: 'var(--accent)' };
@@ -26,9 +26,9 @@ var VistaInici = (function () {
         <div class="xifra"><div class="v">${F.num(u.atl)}</div><div class="l">${F.esc(TI.atl)}</div></div>
         <div class="xifra"><div class="v">${F.num(u.trimp)}</div><div class="l">${F.esc(TI.carregaHui)}</div></div>
       </div>
-      ${fi.fiable ? '' : `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(F.t(TI.ctlPocFiable, { n: fi.dies }))}</div>`}
+      ${fi.fiable ? '' : `<div class="avis" role="note"><span aria-hidden="true">${UI.ICONES.avis}</span>${F.esc(F.t(TI.ctlPocFiable, { n: fi.dies }))}</div>`}
       ${notes.map(n => `<p class="nota">${F.esc(n)}</p>`).join('')}
-      <p style="margin:8px 0 0"><button class="btn text" type="button" data-obrir-params style="padding-left:0">⚙️ ${F.esc(TI.botoParams)}</button></p>
+      <p style="margin:8px 0 0"><button class="btn text" type="button" data-obrir-params style="padding-left:0">${UI.ICONES.ajustos} ${F.esc(TI.botoParams)}</button></p>
       ${UI.comEsCalcula(TI.explicaCarrega)}
     </section>`;
   }
@@ -103,7 +103,7 @@ var VistaInici = (function () {
     return `<section class="card" aria-labelledby="h-prep">
       <h2 id="h-prep">${F.esc(TP.titol)}${ultimDia ? `<span class="accio muted">${F.esc(F.t(T.inici.dadesDe, { data: F.diaRelatiu(ultimDia, e.hui) }))}</span>` : ''}</h2>
       <div class="hero-fatiga">${etiquetaEstat(p.estat, true)}<div class="muted">${F.esc(TP.resum[p.estat])}</div></div>
-      ${avisos.map(a => `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(a)}</div>`).join('')}
+      ${avisos.map(a => `<div class="avis" role="note"><span aria-hidden="true">${UI.ICONES.avis}</span>${F.esc(a)}</div>`).join('')}
       ${marcadorsHtml(e, p, true)}
       ${UI.comEsCalcula(TP.explica)}
     </section>`;
@@ -232,7 +232,7 @@ var VistaInici = (function () {
     if (!u || u.dia !== e.hui) return;
     const fet = u.trimp > 0 ? F.t(TI.fatigaHuiFet, { n: F.num(u.trimp) }) : TI.fatigaHuiRes;
     document.getElementById('fatiga-actual').innerHTML = `<div class="fatiga-actual">
-      <div class="hero" style="color:var(--e-basketball)">${F.num(u.atl)}</div>
+      <div class="hero">${F.num(u.atl)}</div>
       <div><div class="t">${F.esc(TI.fatigaActual)}</div><div class="muted">${F.esc(F.t(TI.fatigaActualDet, { ctl: F.num(u.ctl), fet }))}</div></div></div>`;
   }
 
@@ -266,8 +266,8 @@ var VistaInici = (function () {
     const etiquetes = serie.map(x => x.dia);
     pintarFatigaActual(e);
     pintarConsell(e);
-    const forma = { nom: T.inici.forma, color: 'var(--e-running)', valors: serie.map(x => x.ctl) };
-    const fatiga = { nom: T.inici.atl, color: 'var(--e-basketball)', valors: serie.map(x => x.atl) };
+    const forma = { nom: T.inici.forma, color: 'var(--c-forma)', valors: serie.map(x => x.ctl) };
+    const fatiga = { nom: T.inici.atl, color: 'var(--c-fatiga)', valors: serie.map(x => x.atl) };
     document.getElementById('ll-carrega').innerHTML = G.llegenda([forma, fatiga]);
     G.linies(document.getElementById('g-carrega'), {
       etiquetes, series: [Object.assign({}, forma, { nom: 'CTL' }), Object.assign({}, fatiga, { nom: 'ATL' })],
@@ -306,14 +306,6 @@ var VistaInici = (function () {
       <tbody>${setm.slice().reverse().map(s => `<tr><td>${F.esc(F.dataMinima(s.inici))}</td><td>${F.num(s.kmCorrer, 1)}</td><td>${F.num(s.trimp)}</td><td>${s.sessions}</td></tr>`).join('')}</tbody></table></details>`;
   }
 
-  function targetaDarrers(e) {
-    const ult = e.dades.entrenos.slice(-5).reverse();
-    return `<section class="card" aria-labelledby="h-darr">
-      <h2 id="h-darr">${F.esc(T.inici.darrers)}<a class="accio" href="#calendari">${F.esc(T.app.veureTots)}</a></h2>
-      ${ult.length ? ult.map(x => UI.filaEntreno(x, e.hui)).join('') : `<p class="buit-petit">${F.esc(T.inici.senseEntrenos)}</p>`}
-    </section>`;
-  }
-
   // ---------- entrenament de hui ----------
   // Què toca hui (i demà): carrera, planificat, ja fet o el suggeriment de l'app, amb els motius a la vista.
   let suggsHui = [];
@@ -327,7 +319,7 @@ var VistaInici = (function () {
     const suggeriment = (s) => {
       const t = VistaCalendari.textSuggeriment(s, e.P);
       const det = [s.durada ? F.durada(s.durada) : '', s.intensitat ? TC.intensitats[s.intensitat] : ''].filter(Boolean).join(' · ');
-      return `<div class="avui-principal"><span class="ico" aria-hidden="true">${s.esport ? '🏃' : '😴'}</span>
+      return `<div class="avui-principal"><span class="ico" aria-hidden="true">${s.esport ? Esports.info('Running').icona : UI.ICONES.descans}</span>
           <div><div class="t">${F.esc(t.titol)}</div>${det ? `<div class="muted">${F.esc(det)}</div>` : ''}</div></div>
         <p>${F.esc(t.detall)}</p>${motius(s.motius)}
         ${s.acceptable ? `<button class="btn secundari" type="button" data-acceptar-hui="${suggsHui.indexOf(s)}">${F.esc(TC.accepta)}</button>` : ''}`;
@@ -348,13 +340,13 @@ var VistaInici = (function () {
     const sHui = sg.llista.find(s => s.dia === hui);
     if (carrera) {
       const r = Model.ritmeNecessari(carrera);
-      cos = `<div class="avui-principal"><span class="ico" aria-hidden="true">🏁</span><div class="t">${F.esc(F.t(TA.carrera, { nom: carrera.nom }))}</div></div>
+      cos = `<div class="avui-principal"><span class="ico" aria-hidden="true">${UI.ICONES.carreres}</span><div class="t">${F.esc(F.t(TA.carrera, { nom: carrera.nom }))}</div></div>
         <p>${F.esc(r ? F.t(TA.ritmeObjectiu, { r: F.ritme(r) }) : TA.senseRitme)}</p>`;
     } else if (plans.length) {
       const intens = plans.some(p => (p.intensitat === 'moderada' || p.intensitat === 'alta') && !Model.planificatFet(p, d.entrenos, Esports.grup));
       cos = `<div class="muted etq-avui">${F.esc(TA.planificat)}</div>` + plans.map(filaPlan).join('') +
         (intens && (e.prep.estat === 'baix' || e.prep.estat === 'moderat')
-          ? `<div class="avis" role="note"><span aria-hidden="true">⚠️</span>${F.esc(TA.avisIntens)}</div>` +
+          ? `<div class="avis" role="note"><span aria-hidden="true">${UI.ICONES.avis}</span>${F.esc(TA.avisIntens)}</div>` +
             motius([{ clau: e.prep.estat === 'baix' ? 'estatBaix' : 'estatModerat', prep: e.prep }]) : '');
     } else if (fets.length) {
       cos = `<div class="muted etq-avui">${F.esc(TA.jaFet)}</div>` + fets.map(x => UI.filaEntreno(x, hui)).join('');
@@ -362,7 +354,7 @@ var VistaInici = (function () {
       cos = suggeriment(sHui);
     } else {
       const altres = sg.perfil.altres[(new Date(hui + 'T00:00:00Z').getUTCDay() + 6) % 7] || [];
-      cos = `<div class="avui-principal"><span class="ico" aria-hidden="true">😌</span><div class="t">${F.esc(TA.resCorrer)}</div></div>` +
+      cos = `<div class="avui-principal"><span class="ico" aria-hidden="true">${UI.ICONES.descans}</span><div class="t">${F.esc(TA.resCorrer)}</div></div>` +
         (altres.length ? `<p class="muted">${F.esc(F.t(TA.habituals, { esports: altres.map(t => T.esports[t] || t).join(', ') }))}</p>` : '');
     }
 
@@ -370,7 +362,7 @@ var VistaInici = (function () {
     const cDema = d.carreres.find(c => c.dia === dema);
     const pDema = d.planificats.filter(p => p.dia === dema);
     const sDema = sg.llista.find(s => s.dia === dema);
-    const textDema = cDema ? '🏁 ' + cDema.nom
+    const textDema = cDema ? cDema.nom
       : pDema.length ? pDema.map(p => p.tipus || Esports.info(p.esport).nom).join(' + ') + ' (' + TC.planificat.toLowerCase() + ')'
       : sDema ? VistaCalendari.textSuggeriment(sDema, e.P).titol + (sDema.durada ? ' · ' + F.durada(sDema.durada) : '')
       : TA.demaRes;
@@ -389,7 +381,7 @@ var VistaInici = (function () {
     const boto = `<button class="btn-icona${e.sincronitzant ? ' girant' : ''}" id="btn-sync" type="button" aria-label="${F.esc(T.sync.boto)}" ${e.sincronitzant ? 'disabled' : ''}>${UI.ICONES.actualitza}</button>`;
     cont.innerHTML = UI.cap(T.inici.hui, sub, `<div class="cap-accions">${botoBenestar}${boto}</div>`) + '<main>' +
       targetaAvui(e) + targetaRpePendents(e) + targetaCarrega(e) + targetaActivitat(e) + targetaCarrera(e) + targetaPreparacio(e) +
-      targetaDonut() + targetesGrafics() + targetaDarrers(e) +
+      targetaDonut() + targetesGrafics() +
       `<p style="text-align:center"><button class="btn text" id="btn-desvincular" type="button">${F.esc(T.vincle.desvincular)}</button></p></main>`;
     pintarGrafics(e);
     pintarDonut(e);

@@ -99,7 +99,7 @@ var App = (function () {
     document.title = T.pestanyes[nom] + ' · ' + T.app.nom;
     if (!e.dades) {
       cont.innerHTML = UI.cap(T.pestanyes[nom]) + (e.errorCarrega
-        ? '<main>' + UI.buit('⚠️', T.app.senseDadesEncara) +
+        ? '<main>' + UI.buit(UI.ICONES.avis, T.app.senseDadesEncara) +
           `<p style="text-align:center"><button class="btn" type="button" id="btn-reintentar">${F.esc(T.app.tornaAProvar)}</button></p></main>`
         : UI.esquelet(4));
     } else {
@@ -107,7 +107,7 @@ var App = (function () {
         VISTES[nom].render(cont, e);
       } catch (err) {
         console.error(err);
-        cont.innerHTML = UI.cap(T.pestanyes[nom]) + '<main>' + UI.buit('⚠️', T.app.errorVista) + '</main>';
+        cont.innerHTML = UI.cap(T.pestanyes[nom]) + '<main>' + UI.buit(UI.ICONES.avis, T.app.errorVista) + '</main>';
       }
     }
     if (canvi) {

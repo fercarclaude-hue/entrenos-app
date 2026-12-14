@@ -41,7 +41,7 @@ var VistaCarreres = (function () {
     cont.innerHTML = UI.cap(TC.titol, '', boto) + '<main>' +
       `<h2 class="seccio">${F.esc(TC.proximes)}</h2>` +
       (prox.length ? prox.map(c => targeta(c, e)).join('')
-        : UI.buit('🏁', TC.senseCarreres) + `<p style="text-align:center"><button class="btn" type="button" data-afegir>${F.esc(TC.afegir)}</button></p>`) +
+        : UI.buit(UI.ICONES.carreres, TC.senseCarreres) + `<p style="text-align:center"><button class="btn" type="button" data-afegir>${F.esc(TC.afegir)}</button></p>`) +
       (pass.length ? `<h2 class="seccio">${F.esc(TC.passades)}</h2>` + pass.map(c => targeta(c, e)).join('') : '') +
       (e.dades.carreres.length ? `<p class="muted" style="text-align:center">${F.esc(TC.tocaPerEditar)}</p>` : '') + '</main>';
     cont.querySelector('#btn-afegir-carrera').addEventListener('click', () => obrir(null));
