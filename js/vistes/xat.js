@@ -105,6 +105,7 @@ var VistaXat = (function () {
 
   function textError(err) {
     if (err.tipus === 'xarxa') return TX.errors.xarxa;
+    if (err.tipus === 'temps') return TX.errors.temps;
     const base = TX.errors[err.message] || F.t(TX.errors.generic, { msg: err.message || '?' });
     // Amb la clau, el motiu de Google ajuda a saber què cal canviar (mai inclou la clau).
     return err.message === 'xat_clau_invalida' && err.detall ? base + ' (' + err.detall + ')' : base;
@@ -159,7 +160,7 @@ var VistaXat = (function () {
       const r = await Api.cridar('xat', {
         missatges: missatges.slice(-16).map(m => ({ rol: m.rol, text: m.text })),
         context: Context.construir(estat),
-      });
+      }, null, 150000);
       missatges.push({ rol: 'model', text: String(r.text || '') });
       desar();
     } catch (err) {

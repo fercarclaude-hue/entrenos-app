@@ -444,6 +444,7 @@ var T = {
       xat_servei: "Gemini no respon ara mateix. Torna-ho a provar d'ací a un moment.",
       xat_peticio: "No s'ha pogut enviar la pregunta.",
       xarxa: 'Sense connexió: el xat necessita internet.',
+      temps: 'Gemini ha tardat massa a respondre. Torna-ho a provar.',
       generic: "No s'ha pogut obtindre resposta: {msg}",
     },
   },

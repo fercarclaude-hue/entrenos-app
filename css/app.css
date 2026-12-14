@@ -13,8 +13,8 @@
   --good: #16a34a; --good-ink: #15803d; --warning: #eab308; --warning-ink: #a16207;
   --serious: #f97316; --critical: #dc2626; --critical-ink: #b91c1c;
   --div-pos: #2563eb; --div-neg: #dc2626;
-  /* esports (triats per Carles: córrer groc, bàsquet taronja, natació blau, futbol verd; ordre fix) */
-  --e-running: #d4a000; --e-basketball: #f97316; --e-swimming: #2563eb; --e-soccer: #16a34a;
+  /* esports (triats per Carles: córrer roig Chrome, bàsquet taronja, natació blau, futbol verd; ordre fix) */
+  --e-running: #ea4335; --e-basketball: #f97316; --e-swimming: #2563eb; --e-soccer: #16a34a;
   --e-cycling: #db2777; --e-walking: #0d9488; --e-strength: #7c3aed; --e-altres: #8e8f97;
   /* gràfiques: forma i fatiga */
   --c-forma: #0ea5e9; --c-fatiga: var(--accent);
@@ -36,7 +36,7 @@
     --good: #30d158; --good-ink: #4ade80; --warning: #ffd60a; --warning-ink: #ffd60a;
     --serious: #ff9f0a; --critical: #ff453a; --critical-ink: #ff6b62;
     --div-pos: #4c9fff; --div-neg: #ff5c55;
-    --e-running: #ffd60a; --e-basketball: #ff9f0a; --e-swimming: #4c9fff; --e-soccer: #30d158;
+    --e-running: #ea4335; --e-basketball: #ff9f0a; --e-swimming: #4c9fff; --e-soccer: #30d158;
     --e-cycling: #ff6fae; --e-walking: #2fd0b5; --e-strength: #b07cff; --e-altres: #8e8e93;
     --c-forma: #5ac8fa;
     --ombra: none;

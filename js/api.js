@@ -27,21 +27,22 @@ var Api = (function () {
     constructor(missatge, tipus) { super(missatge); this.tipus = tipus; }
   }
 
-  async function cridar(accio, extra, cfg) {
+  // ms: temps màxim d'espera (45 s per defecte; el xat en necessita més)
+  async function cridar(accio, extra, cfg, ms) {
     cfg = cfg || config();
     if (!cfg) throw new ErrorApi('sense configuració', 'config');
     const url = cfg.local ? '/api' : 'https://script.google.com/macros/s/' + cfg.api + '/exec';
     const cos = Object.assign({ accio: accio }, extra || {});
     if (!cfg.local) cos.clau = cfg.clau;
     const ctrl = new AbortController();
-    const temps = setTimeout(() => ctrl.abort(), 45000);
+    const temps = setTimeout(() => ctrl.abort(), ms || 45000);
     let r;
     try {
       // text/plain: així el navegador no fa la consulta prèvia CORS, que Apps Script no admet
       r = await fetch(url, { method: 'POST', body: JSON.stringify(cos), redirect: 'follow',
                              headers: { 'Content-Type': 'text/plain;charset=utf-8' }, signal: ctrl.signal });
     } catch (e) {
-      throw new ErrorApi(e.name === 'AbortError' ? 'temps esgotat' : 'xarxa', 'xarxa');
+      throw new ErrorApi(e.name === 'AbortError' ? 'temps esgotat' : 'xarxa', e.name === 'AbortError' ? 'temps' : 'xarxa');
     } finally {
       clearTimeout(temps);
     }
