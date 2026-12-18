@@ -45,9 +45,9 @@ var VistaCarreres = (function () {
           <div class="muted">${F.esc(det)}</div></div>
       </div>
       <div class="hc-xifres">
-        ${c.objectiu ? `<div><span class="l">${F.esc(TC.camps.objectiu)}</span><b>${F.esc(c.objectiu)}</b></div>` : ''}
-        ${ritme ? `<div><span class="l">${F.esc(TC.ritmeNecessariVal.replace(': {r}', ''))}</span><b>${F.esc(F.ritme(ritme))}</b></div>` : ''}
-        ${p ? `<div><span class="l">${F.esc(TC.prediccio)}</span><b>${F.esc(F.rellotge(p.min) + ' – ' + F.rellotge(p.max))}</b></div>` : ''}
+        ${c.objectiu ? `<div><span class="l">${F.esc(TC.curt.objectiu)}</span><b>${F.esc(c.objectiu)}</b></div>` : ''}
+        ${ritme ? `<div><span class="l">${F.esc(TC.curt.ritme)}</span><b>${F.esc(F.ritme(ritme).replace(/\s*\/km$/, ''))}<span class="u"> /km</span></b></div>` : ''}
+        ${p ? `<div><span class="l">${F.esc(TC.curt.prediccio)}</span><b>≈ ${F.esc(F.rellotge(p.seg))}</b><small>${F.esc(F.rellotge(p.min) + ' – ' + F.rellotge(p.max))}</small></div>` : ''}
       </div>
       ${c.notes ? `<div class="notes">${F.esc(c.notes)}</div>` : ''}`;
     return c.id

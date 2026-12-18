@@ -388,6 +388,7 @@ var T = {
     queden: 'queden',
     dies: { u: 'dia', n: 'dies' },
     prediccio: 'Predicció de temps',
+    curt: { objectiu: 'Objectiu', ritme: 'Ritme', prediccio: 'Predicció' },
     prediccioPer: 'Predicció per a esta carrera: {min} – {max}',
     prediccioBase: 'A partir de {nom} ({data}): {temps} en {km} km.',
     prediccioMarca: 'Encara no hi ha cap resultat de carrera de l\'últim any; es fa servir la marca escrita a {nom}: {temps}.',
